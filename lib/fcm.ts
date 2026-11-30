@@ -75,15 +75,41 @@ export async function getMessagingInstance(): Promise<Messaging | null> {
   return getMessaging(app);
 }
 
-async function registerMessagingServiceWorker(): Promise<ServiceWorkerRegistration> {
-  const existing = await navigator.serviceWorker.getRegistration(SW_PATH);
-  if (existing) {
-    await navigator.serviceWorker.ready;
-    return existing;
+export async function registerMessagingServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === "undefined") return null;
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) {
+    if (process.env.NODE_ENV === "development") {
+      console.info("[FCM] Service worker not supported or insecure context.");
+    }
+    return null;
   }
-  const registration = await navigator.serviceWorker.register(SW_PATH, { scope: "/" });
-  await navigator.serviceWorker.ready;
-  return registration;
+
+  try {
+    const existingRegs = await navigator.serviceWorker.getRegistrations();
+    const existing = existingRegs.find((reg) => {
+      const scriptUrl =
+        reg.active?.scriptURL || reg.installing?.scriptURL || reg.waiting?.scriptURL || "";
+      return scriptUrl.endsWith(SW_PATH) && reg.scope === `${window.location.origin}/`;
+    });
+
+    if (existing) {
+      if (process.env.NODE_ENV === "development") {
+        console.info("[FCM] Reusing existing service worker registration:", existing.scope);
+      }
+      await navigator.serviceWorker.ready;
+      return existing;
+    }
+
+    const registration = await navigator.serviceWorker.register(SW_PATH, { scope: "/" });
+    await navigator.serviceWorker.ready;
+    if (process.env.NODE_ENV === "development") {
+      console.info("[FCM] Registered service worker with scope:", registration.scope);
+    }
+    return registration;
+  } catch (err) {
+    console.error("[FCM] Service worker registration failed:", err);
+    return null;
+  }
 }
 
 async function saveTokenToBackend(user: User, token: string): Promise<void> {
@@ -154,6 +180,9 @@ export async function enableWebPushNotifications(user: User): Promise<{
   }
 
   const serviceWorkerRegistration = await registerMessagingServiceWorker();
+  if (!serviceWorkerRegistration) {
+    throw new Error("Could not register the notification service worker.");
+  }
   const messaging = getMessaging(app);
   const token = await getToken(messaging, {
     vapidKey,
@@ -184,6 +213,9 @@ export async function syncExistingFcmToken(user: User): Promise<string | null> {
   if (!vapidKey) return null;
 
   const serviceWorkerRegistration = await registerMessagingServiceWorker();
+  if (!serviceWorkerRegistration) {
+    return null;
+  }
   const messaging = getMessaging(app);
   const token = await getToken(messaging, {
     vapidKey,
@@ -228,10 +260,12 @@ export async function disableWebPushNotifications(user: User): Promise<void> {
       const messaging = getMessaging(app);
       if (!storedToken && vapidKey) {
         const serviceWorkerRegistration = await registerMessagingServiceWorker();
-        storedToken = await getToken(messaging, {
-          vapidKey,
-          serviceWorkerRegistration,
-        }).catch(() => null);
+        if (serviceWorkerRegistration) {
+          storedToken = await getToken(messaging, {
+            vapidKey,
+            serviceWorkerRegistration,
+          }).catch(() => null);
+        }
       }
       await deleteToken(messaging).catch(() => {});
     } catch {

@@ -4,7 +4,23 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { subscribeForegroundMessages, syncExistingFcmToken } from "@/lib/fcm";
+import {
+  registerMessagingServiceWorker,
+  subscribeForegroundMessages,
+  syncExistingFcmToken,
+} from "@/lib/fcm";
+
+function sanitizeSameOriginUrl(rawUrl?: string): string {
+  const fallback = "/patient/dashboard";
+  if (!rawUrl || typeof window === "undefined") return fallback;
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    if (parsed.origin !== window.location.origin) return fallback;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}` || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 interface ForegroundToast {
   id: number;
@@ -18,6 +34,10 @@ export default function ForegroundNotificationListener() {
   const { user } = useAuth();
   const router = useRouter();
   const [toast, setToast] = useState<ForegroundToast | null>(null);
+
+  useEffect(() => {
+    registerMessagingServiceWorker();
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -38,7 +58,7 @@ export default function ForegroundNotificationListener() {
             payload.data?.body ||
             "You have a new update from the clinic.";
           const icon = payload.notification?.icon || payload.data?.icon || "/logo.png";
-          const url = payload.data?.url || payload.data?.link || "/patient/dashboard";
+          const url = sanitizeSameOriginUrl(payload.data?.url || payload.data?.link);
 
           setToast({
             id: Date.now(),

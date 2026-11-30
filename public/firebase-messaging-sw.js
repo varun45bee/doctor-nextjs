@@ -14,6 +14,22 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+function sanitizeTargetUrl(rawUrl) {
+  const fallback = "/patient/dashboard";
+  if (!rawUrl || typeof rawUrl !== "string") {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(rawUrl, self.location.origin);
+    if (parsed.origin !== self.location.origin) {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}` || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 messaging.onBackgroundMessage((payload) => {
   // When payload.notification is present, the FCM SDK displays the notification automatically.
   // Only call showNotification manually for data-only messages to avoid duplicates.
@@ -28,7 +44,7 @@ messaging.onBackgroundMessage((payload) => {
     icon: data.icon || "/logo.png",
     badge: "/apple-touch-icon.png",
     data: {
-      url: data.url || data.link || "/patient/dashboard",
+      url: sanitizeTargetUrl(data.url || data.link),
     },
   };
 
@@ -39,13 +55,13 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
   const data = event.notification.data || {};
-  const targetUrl =
+  const rawTarget =
     data.url ||
     data.link ||
     (data.FCM_MSG &&
       ((data.FCM_MSG.data && (data.FCM_MSG.data.url || data.FCM_MSG.data.link)) ||
-        (data.FCM_MSG.notification && data.FCM_MSG.notification.click_action))) ||
-    "/patient/dashboard";
+        (data.FCM_MSG.notification && data.FCM_MSG.notification.click_action)));
+  const targetUrl = sanitizeTargetUrl(rawTarget);
 
   event.waitUntil(
     clients
