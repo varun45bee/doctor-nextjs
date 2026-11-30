@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { useEffect, useState, useMemo, useRef } from "react";
 import {
   X,
   Send,
@@ -17,8 +16,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { db } from "@/lib/firebase";
-import { createAppointmentLookup } from "@/lib/appointment-lookup";
+import { auth } from "@/lib/firebase";
 import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -98,6 +96,7 @@ export default function AppointmentModal({
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [slotError, setSlotError] = useState("");
+  const idempotencyKeyRef = useRef<string>("");
 
   // Minimum date is today
   const minDate = useMemo(() => new Date().toISOString().split("T")[0], []);
@@ -136,6 +135,10 @@ export default function AppointmentModal({
       setError("");
       setBookedSlots([]);
       setSlotError("");
+      idempotencyKeyRef.current =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `book_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
       const getSettings = async () => {
         try {
@@ -234,52 +237,69 @@ export default function AppointmentModal({
     setLoading(true);
 
     try {
-      // 2. Direct write to Firebase Firestore appointments collection
-      const docRef = await addDoc(collection(db, "appointments"), {
-        patientName: name,
-        patientEmail: email,
-        patientPhone: form.phone.trim(),
-        appointmentDate: form.date,
-        appointmentTime: form.time,
-        consultationType,
-        status: "Pending",
-        condition: form.condition || "General Consultation",
-        age: form.age ? String(form.age) : "",
-        message: form.message ? form.message.trim() : "",
-        lang: locale,
-        patientId: user?.uid || null,
-        doctorId: "default_doctor",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      // 3. Create appointment lookup record for phone-based status checking
-      try {
-        await createAppointmentLookup({
-          patientPhone: form.phone.trim(),
-          patientName: name,
-          appointmentDate: form.date,
-          appointmentTime: form.time,
-          appointmentId: docRef.id,
-        });
-      } catch (lookupErr) {
-        console.warn("Could not create phone lookup record:", lookupErr);
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (idempotencyKeyRef.current) {
+        headers["idempotency-key"] = idempotencyKeyRef.current;
+      }
+      if (auth.currentUser) {
+        try {
+          const idToken = await auth.currentUser.getIdToken();
+          headers["Authorization"] = `Bearer ${idToken}`;
+        } catch {
+          // Proceed as guest booking if token retrieval fails
+        }
       }
 
+      const res = await fetch("/api/appointments", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          patientName: name,
+          patientEmail: email,
+          patientPhone: form.phone.trim(),
+          appointmentDate: form.date,
+          appointmentTime: form.time,
+          consultationType,
+          condition: form.condition || "General Consultation",
+          age: form.age ? String(form.age) : "",
+          message: form.message ? form.message.trim() : "",
+          lang: locale,
+          doctorId: "default_doctor",
+          idempotencyKey: idempotencyKeyRef.current || undefined,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.success) {
+        if (res.status === 409) {
+          // Refresh slot availability so user can pick an open slot
+          loadSlotsForDate(form.date);
+          idempotencyKeyRef.current =
+            typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+              ? crypto.randomUUID()
+              : `book_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        }
+        throw new Error(data.error || "Could not complete your booking. Please try again.");
+      }
+
+      const appt = data.appointment;
       setConfirmedData({
-        id: docRef.id,
-        name,
-        phone: form.phone.trim(),
-        date: form.date,
-        time: form.time,
-        type: consultationType,
+        id: appt.id,
+        name: appt.patientName || name,
+        phone: appt.patientPhone || form.phone.trim(),
+        date: appt.appointmentDate || form.date,
+        time: appt.appointmentTime || form.time,
+        type: appt.consultationType || consultationType,
       });
 
       setSubmitted(true);
     } catch (err: unknown) {
-      console.error("Firebase booking submission error:", err);
+      console.error("Booking submission error:", err);
       const errMsg = err instanceof Error ? err.message : String(err);
-      setError(`Could not save your appointment (${errMsg}). Please try again.`);
+      setError(errMsg || "Could not save your appointment. Please try again.");
     } finally {
       setLoading(false);
     }

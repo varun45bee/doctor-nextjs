@@ -27,13 +27,17 @@ export async function POST(
           id: docAuth.uid,
           email: docAuth.email,
         };
-      } catch {
+      } catch (authErr: unknown) {
+        const authMsg = authErr instanceof Error ? authErr.message : "";
+        const isForbidden = authMsg.startsWith("FORBIDDEN");
         return NextResponse.json(
           {
             success: false,
-            error: "UNAUTHORIZED: Patient access token or doctor credentials required.",
+            error: isForbidden
+              ? authMsg
+              : "UNAUTHORIZED: Patient access token or doctor credentials required.",
           },
-          { status: 401 }
+          { status: isForbidden ? 403 : 401 }
         );
       }
     }

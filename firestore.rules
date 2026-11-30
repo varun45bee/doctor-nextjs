@@ -50,27 +50,24 @@ service cloud.firestore {
       allow write: if false; // server Admin SDK only
     }
 
-    // Phone-based appointment lookup: Public read and pending creation for patient status check
+    // Phone-based appointment lookup: Server Admin SDK & Doctor only (prevents public enumeration)
     match /appointment_lookup/{phoneKey} {
-      allow read: if true;
-      allow create: if request.resource.data.status == 'Pending' || isDoctor();
-      allow update, delete: if isDoctor();
+      allow read: if isDoctor();
+      allow write: if false; // Managed via server Admin SDK only
     }
 
     // Clinical appointments:
-    // - Authenticated Doctor can read all appointments
+    // - Authenticated Doctor can read/update/delete all appointments
     // - Authenticated Patient can read their own appointments
-    // - Public patient can create appointments directly (works with phone number)
-    // - Patients can append progress logs; updates managed by doctor
+    // - Creation & public updates routed strictly through server API (Admin SDK)
     match /appointments/{appointmentId} {
       allow read: if isDoctor() 
         || (request.auth != null && (
           (resource.data.patientId != null && resource.data.patientId == request.auth.uid) ||
           (resource.data.patientEmail != null && request.auth.token.email != null && resource.data.patientEmail == request.auth.token.email)
         ));
-      allow create: if true;
-      allow update: if isDoctor() 
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progressLogs']));
+      allow create: if false;
+      allow update: if isDoctor();
       allow delete: if isDoctor();
     }
 
@@ -85,6 +82,11 @@ service cloud.firestore {
       // Subcollection: Patient Medical Records
       match /medicalRecords/{recordId} {
         allow read, write: if request.auth != null && (request.auth.uid == userId || isDoctor());
+      }
+
+      // Subcollection: Web Push FCM tokens (managed strictly via authenticated server Admin SDK)
+      match /fcmTokens/{tokenId} {
+        allow read, write: if false;
       }
     }
 

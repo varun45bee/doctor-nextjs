@@ -17,6 +17,7 @@ import { updateProfile } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 import PatientAvatar from "@/components/patient/PatientAvatar";
+import PushNotificationToggle from "@/components/notifications/PushNotificationToggle";
 import {
   UserProfile,
   BloodGroup,
@@ -715,6 +716,8 @@ export default function PatientProfilePage() {
           </button>
         </div>
       </form>
+
+      <PushNotificationToggle />
     </div>
   );
 }

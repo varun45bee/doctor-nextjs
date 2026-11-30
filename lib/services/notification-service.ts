@@ -107,13 +107,23 @@ export async function sendWhatsAppViaCloud(
 
 /**
  * Enqueues a notification job in the Firestore `notificationJobs` collection.
+ * Uses a deterministic ID when `idempotencyKey` is provided to prevent duplicate jobs.
  */
 export async function enqueueNotificationJob(
-  job: Omit<NotificationJob, "id" | "status" | "retryCount" | "maxRetries" | "nextRetryAt" | "createdAt">
+  job: Omit<NotificationJob, "id" | "status" | "retryCount" | "maxRetries" | "nextRetryAt" | "createdAt">,
+  idempotencyKey?: string
 ): Promise<string> {
   const db = getAdminDb();
   const now = new Date();
-  const docRef = db.collection("notificationJobs").doc();
+  const jobId = idempotencyKey
+    ? idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, "_")
+    : `${job.appointmentId}_${job.type}_${Date.now()}`;
+  const docRef = db.collection("notificationJobs").doc(jobId);
+
+  const existing = await docRef.get();
+  if (existing.exists) {
+    return docRef.id;
+  }
 
   const record: NotificationJob = {
     ...job,
@@ -127,6 +137,66 @@ export async function enqueueNotificationJob(
 
   await docRef.set(record);
   return docRef.id;
+}
+
+/**
+ * Atomically claims and executes a specific notification job immediately (awaited).
+ * Records completion or exponential-backoff retry state in Firestore.
+ */
+export async function dispatchNotificationJobNow(jobId: string): Promise<void> {
+  const db = getAdminDb();
+  const docRef = db.collection("notificationJobs").doc(jobId);
+
+  let claimedJob: NotificationJob | null = null;
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(docRef);
+    if (!snap.exists) return;
+    const data = snap.data() as NotificationJob;
+    if (data.status !== "pending") return;
+    tx.update(docRef, { status: "processing" });
+    claimedJob = data;
+  });
+
+  if (!claimedJob) return;
+  const job = claimedJob as NotificationJob;
+
+  try {
+    const res = await executeNotificationJob(job);
+    const isComplete =
+      (job.channel === "email" && res.emailSent) ||
+      (job.channel === "whatsapp" && res.whatsappSent) ||
+      (job.channel === "both" && (res.emailSent || res.whatsappSent));
+
+    if (isComplete) {
+      await docRef.update({
+        status: "completed",
+        completedAt: new Date().toISOString(),
+        lastError: res.errors.length ? res.errors.join("; ") : null,
+      });
+    } else {
+      throw new Error(res.errors.join("; ") || "Delivery incomplete");
+    }
+  } catch (err: unknown) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    const newRetries = (job.retryCount || 0) + 1;
+
+    if (newRetries >= job.maxRetries) {
+      await docRef.update({
+        status: "failed",
+        retryCount: newRetries,
+        lastError: errorMessage,
+      });
+    } else {
+      const backoffMs = Math.pow(4, newRetries) * 30 * 1000;
+      const nextTime = new Date(Date.now() + backoffMs).toISOString();
+      await docRef.update({
+        status: "pending",
+        retryCount: newRetries,
+        nextRetryAt: nextTime,
+        lastError: errorMessage,
+      });
+    }
+  }
 }
 
 /**

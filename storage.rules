@@ -1,7 +1,7 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    
+
     function isDoctor() {
       return request.auth != null && request.auth.token.email in [
         'varun45j@gmail.com',
@@ -10,31 +10,57 @@ service firebase.storage {
       ];
     }
 
-    // Blog images: public read, doctor upload/delete
+    function isValidImage(maxBytes) {
+      return request.resource != null
+        && request.resource.size <= maxBytes
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    function isValidDocumentOrImage(maxBytes) {
+      return request.resource != null
+        && request.resource.size <= maxBytes
+        && request.resource.contentType.matches('(application/pdf|image/(jpeg|png|webp))');
+    }
+
+    // Blog images: public read, doctor upload/delete (max 10MB image)
     match /blog-images/{allPaths=**} {
       allow read: if true;
-      allow write: if isDoctor();
+      allow create, update: if isDoctor() && isValidImage(10 * 1024 * 1024);
+      allow delete: if isDoctor();
     }
 
-    // Prescriptions: Doctor read/write
+    // Prescriptions: Doctor read/write only (max 15MB PDF/image)
     match /prescriptions/{allPaths=**} {
-      allow read, write: if isDoctor();
+      allow read: if isDoctor();
+      allow create, update: if isDoctor() && isValidDocumentOrImage(15 * 1024 * 1024);
+      allow delete: if isDoctor();
     }
 
-    // Patient profile photos
+    // Patient profile photos: Owner or doctor read/write (max 5MB JPEG/PNG/WEBP)
     match /profile-photos/{userId}/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null && (request.auth.uid == userId || isDoctor());
+      allow read: if request.auth != null && (request.auth.uid == userId || isDoctor());
+      allow create, update: if request.auth != null
+        && (request.auth.uid == userId || isDoctor())
+        && isValidImage(5 * 1024 * 1024);
+      allow delete: if request.auth != null && (request.auth.uid == userId || isDoctor());
     }
 
-    // Patient medical records & diagnostic uploads
+    // Patient medical records & diagnostic uploads: Owner or doctor only (max 15MB PDF/image)
     match /medical-records/{userId}/{allPaths=**} {
-      allow read, write: if request.auth != null && (request.auth.uid == userId || isDoctor());
+      allow read: if request.auth != null && (request.auth.uid == userId || isDoctor());
+      allow create, update: if request.auth != null
+        && (request.auth.uid == userId || isDoctor())
+        && isValidDocumentOrImage(15 * 1024 * 1024);
+      allow delete: if request.auth != null && (request.auth.uid == userId || isDoctor());
     }
 
-    // Real-time chat attachments (reports & images shared between patient and doctor)
+    // Real-time chat attachments: Conversation owner or doctor only (max 10MB PDF/image)
     match /chat-attachments/{conversationId}/{allPaths=**} {
-      allow read, write: if request.auth != null && (isDoctor() || conversationId == 'conv_' + request.auth.uid);
+      allow read: if request.auth != null && (isDoctor() || conversationId == 'conv_' + request.auth.uid);
+      allow create, update: if request.auth != null
+        && (isDoctor() || conversationId == 'conv_' + request.auth.uid)
+        && isValidDocumentOrImage(10 * 1024 * 1024);
+      allow delete: if request.auth != null && (isDoctor() || conversationId == 'conv_' + request.auth.uid);
     }
 
     // Default: Authenticated doctors only

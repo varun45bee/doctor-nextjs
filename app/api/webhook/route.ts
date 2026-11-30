@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyMetaWebhookSignature } from "@/lib/security/meta-webhook";
 
 const DOCTOR_NOTIFY_NUMBER = "917045532232";
 
@@ -40,15 +41,9 @@ export async function GET(req: NextRequest) {
   const mode = req.nextUrl.searchParams.get("hub.mode");
   const token = req.nextUrl.searchParams.get("hub.verify_token");
   const challenge = req.nextUrl.searchParams.get("hub.challenge");
+  const expectedToken = process.env.VERIFY_TOKEN;
 
-  console.log("Webhook verification request:", {
-    mode,
-    token,
-    challenge,
-    expectedToken: process.env.VERIFY_TOKEN,
-  });
-
-  if (mode === "subscribe" && token === process.env.VERIFY_TOKEN) {
+  if (mode === "subscribe" && expectedToken && token === expectedToken) {
     return new Response(challenge ?? "", {
       status: 200,
       headers: { "Content-Type": "text/plain" },
@@ -56,22 +51,39 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { mode, token, challenge, expectedToken: process.env.VERIFY_TOKEN, error: "Verification failed" },
+    { error: "Webhook verification failed." },
     { status: 403 }
   );
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
+  let rawBody = "";
+  try {
+    rawBody = await req.text();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
 
-  console.log("Incoming WhatsApp Webhook");
-  console.log(JSON.stringify(body, null, 2));
+  const signature = req.headers.get("x-hub-signature-256");
+  const sigCheck = verifyMetaWebhookSignature(rawBody, signature);
+  if (!sigCheck.ok) {
+    return NextResponse.json(
+      { error: sigCheck.error || "Unauthorized" },
+      { status: sigCheck.status || 401 }
+    );
+  }
+
+  let body: any;
+  try {
+    body = JSON.parse(rawBody || "{}");
+  } catch {
+    return NextResponse.json({ error: "Malformed JSON payload" }, { status: 400 });
+  }
 
   try {
     const message = body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
 
     if (!message) {
-      console.log("No message object found (likely a status update). Skipping.");
       return NextResponse.json({ success: true });
     }
 
@@ -79,11 +91,8 @@ export async function POST(req: NextRequest) {
     const text = message.text?.body;
 
     if (!text) {
-      console.log("No text body found (non-text message type). Skipping.");
       return NextResponse.json({ success: true });
     }
-
-    console.log(`Message from ${from}: ${text}`);
 
     const contactName =
       body?.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.profile?.name ?? "Unknown";
@@ -91,7 +100,6 @@ export async function POST(req: NextRequest) {
     // Check if this message is a booking request
     const booking = await detectBookingIntent(text);
     if (booking.isBooking) {
-      console.log("Booking intent detected:", booking.summary);
       await notifyDoctor(from, contactName, booking.summary);
     }
 
@@ -101,8 +109,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Error processing webhook:", error);
-    return NextResponse.json({ success: false, error: String(error) });
+    console.error("Error processing webhook:", error instanceof Error ? error.message : "Unknown error");
+    return NextResponse.json({ success: false, error: "Webhook processing failed" }, { status: 500 });
   }
 }
 

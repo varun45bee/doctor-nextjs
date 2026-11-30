@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
-import { db } from "@/lib/firebase";
-import { createAppointmentLookup } from "@/lib/appointment-lookup";
+import { auth } from "@/lib/firebase";
 
 export default function ContactPage() {
   const { t } = useLanguage();
@@ -57,40 +55,51 @@ export default function ContactPage() {
     try {
       const payload = { ...form, email };
 
-      // 1. Save to Firebase Firestore
-      const docRef = await addDoc(collection(db, "appointments"), {
-        patientName: form.name,
-        patientEmail: email,
-        patientPhone: form.phone,
-        appointmentDate: form.date,
-        appointmentTime: form.time,
-        status: "Pending",
-        condition: form.condition,
-        message: form.message,
-        lang: form.lang,
-        createdAt: serverTimestamp(),
+      // 1. Route booking through secure server API (atomic slot lock + notifications)
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (auth.currentUser) {
+        try {
+          const idToken = await auth.currentUser.getIdToken();
+          headers["Authorization"] = `Bearer ${idToken}`;
+        } catch {
+          // Proceed as guest booking
+        }
+      }
+
+      const bookingRes = await fetch("/api/appointments", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          patientName: form.name,
+          patientEmail: email,
+          patientPhone: form.phone,
+          appointmentDate: form.date,
+          appointmentTime: form.time,
+          consultationType: "online",
+          condition: form.condition,
+          message: form.message,
+          lang: form.lang,
+          doctorId: "default_doctor",
+        }),
       });
 
-      await createAppointmentLookup({
-        patientPhone: form.phone,
-        patientName: form.name,
-        appointmentDate: form.date,
-        appointmentTime: form.time,
-        appointmentId: docRef.id,
-      });
+      const bookingData = await bookingRes.json().catch(() => ({}));
+      if (!bookingRes.ok || !bookingData.success) {
+        throw new Error(bookingData.error || "Failed to book appointment.");
+      }
 
-      // 2. Send Email via Formspree
-      const emailRes = await fetch("https://formspree.io/f/xjgenbzw", {
+      // 2. Send Email via Formspree (non-blocking if clinic notifications already dispatched)
+      await fetch("https://formspree.io/f/xjgenbzw", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),
+      }).catch((formErr) => {
+        console.warn("Formspree backup notification failed:", formErr);
       });
-
-      if (!emailRes.ok) {
-        throw new Error("Email submission failed. Please try again.");
-      }
 
       // 3. Format WhatsApp message
       const whatsappMsg = `*New Appointment Request*%0A*Name:* ${form.name}%0A*Phone:* ${form.phone}%0A*Condition:* ${form.condition}%0A*Date:* ${form.date}%0A*Time:* ${form.time}%0A*Message:* ${form.message}`;

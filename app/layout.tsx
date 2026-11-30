@@ -8,6 +8,7 @@ import MotionProvider from "@/components/animations/MotionProvider";
 import PageTransition from "@/components/animations/PageTransition";
 import ScrollProgressBar from "@/components/animations/ScrollProgressBar";
 import SiteChrome from "@/components/SiteChrome";
+import ForegroundNotificationListener from "@/components/notifications/ForegroundNotificationListener";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export const metadata: Metadata = {
@@ -399,6 +400,7 @@ export default function RootLayout({
           <MotionProvider />
           <ScrollProgressBar />
           <AuthProvider>
+            <ForegroundNotificationListener />
             <LanguageProvider>
               <AppointmentProvider>
                 <SiteChrome>

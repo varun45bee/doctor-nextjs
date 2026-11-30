@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminDb } from "@/lib/firebase-admin";
+import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
 import { normalizeAppointment } from "@/lib/types/appointment";
 import { authenticateDoctorRequest } from "@/lib/security/api-auth";
+import { verifyAppointmentAccessToken } from "@/lib/security/encryption";
 import { logAuditEvent } from "@/lib/services/audit-service";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export async function GET(
 ) {
   try {
     const { id } = params;
-    const token = req.nextUrl.searchParams.get("token");
+    const token = req.nextUrl.searchParams.get("token")?.trim();
 
     const db = getAdminDb();
     const docSnap = await db.collection("appointments").doc(id).get();
@@ -29,32 +30,65 @@ export async function GET(
       ...docSnap.data(),
     });
 
-    // Check authorization: doctor auth OR valid patient token
+    // Check authorization: valid signed accessToken, matching accessSecret, owning Firebase user, or doctor
+    let isDoctor = false;
     let isAuthorized = false;
-    if (token && token === appointment.accessSecret) {
-      isAuthorized = true;
-    } else {
-      try {
-        await authenticateDoctorRequest(req);
+
+    if (token) {
+      if (
+        verifyAppointmentAccessToken(token, id) ||
+        (appointment.accessSecret && token === appointment.accessSecret)
+      ) {
         isAuthorized = true;
-      } catch {
-        // Not doctor
       }
     }
 
     if (!isAuthorized) {
-      // If neither, return limited public information (without private phone or accessSecret)
+      const authHeader = req.headers.get("authorization");
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        try {
+          await authenticateDoctorRequest(req);
+          isAuthorized = true;
+          isDoctor = true;
+        } catch {
+          try {
+            const decoded = await getAdminAuth().verifyIdToken(authHeader.substring(7).trim());
+            const decodedEmail = decoded.email?.toLowerCase();
+            if (
+              (appointment.patientId && appointment.patientId === decoded.uid) ||
+              (appointment.patientEmail &&
+                decodedEmail &&
+                appointment.patientEmail.toLowerCase() === decodedEmail)
+            ) {
+              isAuthorized = true;
+            }
+          } catch {
+            // Invalid ID token
+          }
+        }
+      }
+    }
+
+    if (!isAuthorized) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "UNAUTHORIZED: Valid appointment access token or authentication is required.",
+        },
+        { status: 401 }
+      );
+    }
+
+    if (!isDoctor) {
+      const {
+        accessSecret: _secret,
+        doctorNotes: _docNotes,
+        ...patientSafeAppointment
+      } = appointment;
+
       return NextResponse.json({
         success: true,
-        appointment: {
-          id: appointment.id,
-          patientName: appointment.patientName,
-          appointmentDate: appointment.appointmentDate,
-          appointmentTime: appointment.appointmentTime,
-          consultationType: appointment.consultationType,
-          status: appointment.status,
-          googleMeetUrl: appointment.googleMeetUrl,
-        },
+        appointment: patientSafeAppointment,
       });
     }
 

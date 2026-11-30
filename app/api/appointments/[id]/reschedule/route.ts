@@ -40,13 +40,17 @@ export async function POST(
           id: docAuth.uid,
           email: docAuth.email,
         };
-      } catch {
+      } catch (authErr: unknown) {
+        const authMsg = authErr instanceof Error ? authErr.message : "";
+        const isForbidden = authMsg.startsWith("FORBIDDEN");
         return NextResponse.json(
           {
             success: false,
-            error: "UNAUTHORIZED: Patient access token or doctor credentials required.",
+            error: isForbidden
+              ? authMsg
+              : "UNAUTHORIZED: Patient access token or doctor credentials required.",
           },
-          { status: 401 }
+          { status: isForbidden ? 403 : 401 }
         );
       }
     }
@@ -68,13 +72,18 @@ export async function POST(
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to reschedule appointment";
-    const status = message.includes("SLOT_ALREADY_BOOKED")
-      ? 409
-      : message.includes("UNAUTHORIZED")
-      ? 401
-      : message.includes("not found")
-      ? 404
-      : 500;
+    const status =
+      message.includes("SLOT_ALREADY_BOOKED") || message.includes("SLOT_LOCKED")
+        ? 409
+        : message.includes("INVALID_SLOT")
+        ? 400
+        : message.includes("UNAUTHORIZED")
+        ? 401
+        : message.includes("FORBIDDEN")
+        ? 403
+        : message.includes("not found")
+        ? 404
+        : 500;
     return NextResponse.json({ success: false, error: message }, { status });
   }
 }

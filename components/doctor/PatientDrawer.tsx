@@ -194,8 +194,6 @@ export default function PatientDrawer({
     }
   }, [appointment]);
 
-  if (!appointment) return null;
-
   const fullInstructions = useMemo(() => {
     const precautions: string[] = [];
     if (avoidOnionGarlic) precautions.push("Avoid raw onion and garlic 30 minutes before and after remedy.");
@@ -205,6 +203,8 @@ export default function PatientDrawer({
     if (precautions.length === 0) return instructions;
     return `${instructions}\n\nClinical Precautions:\n• ${precautions.join("\n• ")}`;
   }, [instructions, avoidOnionGarlic, avoidCoffee, avoidCamphorPerfumes]);
+
+  if (!appointment) return null;
 
   const getPrescriptionText = () => {
     return `*DR. PRATIMA AGALE HOMEOPATHY CLINIC*

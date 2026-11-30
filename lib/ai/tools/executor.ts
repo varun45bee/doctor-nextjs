@@ -146,48 +146,38 @@ export async function executeNirvanaTool(
           return { toolName, success: false, data: {}, error: "Valid time slot (HH:mm) is required." };
         }
 
-        // Direct write to Firestore
-        const docRef = await addDoc(collection(db, "appointments"), {
+        if (!patientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patientEmail.trim())) {
+          return { toolName, success: false, data: {}, error: "A valid email address is required for booking confirmation." };
+        }
+
+        const { createAppointmentBooking } = await import("../../services/booking-manager");
+        const bookingResult = await createAppointmentBooking({
+          doctorId: "default_doctor",
           patientName: patientName.trim(),
           patientPhone: cleanDigits,
-          patientEmail: (patientEmail || "").trim().toLowerCase(),
+          patientEmail: patientEmail.trim().toLowerCase(),
           appointmentDate: date,
           appointmentTime: time,
           consultationType: "online",
-          status: "Pending",
           condition: condition || "General Consultation",
-          doctorId: "default_doctor",
-          bookedVia: "nirvana_ai_assistant",
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+          message: "Booked via Nirvana AI Assistant",
         });
 
-        // Create phone lookup entry for /check-appointment
-        try {
-          await createAppointmentLookup({
-            patientPhone: cleanDigits,
-            patientName: patientName.trim(),
-            appointmentDate: date,
-            appointmentTime: time,
-            appointmentId: docRef.id,
-          });
-        } catch (lookupErr) {
-          console.warn("Could not create phone lookup doc:", lookupErr);
-        }
+        const bookedAppt = bookingResult.appointment;
 
         return {
           toolName,
           success: true,
           data: {
-            appointmentId: docRef.id,
-            patientName: patientName.trim(),
-            patientPhone: cleanDigits,
-            date,
-            time,
+            appointmentId: bookedAppt.id,
+            patientName: bookedAppt.patientName,
+            patientPhone: bookedAppt.patientPhone,
+            date: bookedAppt.appointmentDate,
+            time: bookedAppt.appointmentTime,
             type: "Online Video Consultation",
-            status: "Pending",
+            status: bookedAppt.status,
             statusCheckUrl: "/check-appointment",
-            message: `Consultation booked for ${patientName} on ${date} at ${time}. You can track it anytime at /check-appointment using phone ${cleanDigits}.`,
+            message: `Consultation booked for ${bookedAppt.patientName} on ${bookedAppt.appointmentDate} at ${bookedAppt.appointmentTime}. You can track it anytime at /check-appointment.`,
           },
         };
       }

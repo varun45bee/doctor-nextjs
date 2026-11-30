@@ -7,6 +7,7 @@ import { getAllBlogsForAdmin, deleteBlog } from "@/lib/firestore/blogs";
 import type { Blog } from "@/lib/types/blog";
 import { Plus, Edit, Trash2, Eye, EyeOff } from "lucide-react";
 import dynamic from "next/dynamic";
+import DoctorGuard from "@/components/doctor/DoctorGuard";
 
 const BlogForm = dynamic(() => import("./BlogForm"), {
   ssr: false,
@@ -84,7 +85,8 @@ export default function AdminBlogPage() {
   }
 
   return (
-    <div className="min-h-screen bg-sage-50 dark:bg-sage-900 pt-24">
+    <DoctorGuard>
+      <div className="min-h-screen bg-sage-50 dark:bg-sage-900 pt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex justify-between items-center mb-8">
           <div>
@@ -212,6 +214,7 @@ export default function AdminBlogPage() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </DoctorGuard>
   );
 }

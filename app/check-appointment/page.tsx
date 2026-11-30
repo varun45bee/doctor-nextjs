@@ -22,8 +22,6 @@ import {
   Copy,
   Check,
 } from "lucide-react";
-import { addPatientProgressLog, fetchAppointmentById } from "@/lib/firestore/appointments";
-import { getAppointmentByPhone } from "@/lib/appointment-lookup";
 import {
   getStatusColor,
   getStatusLabel,
@@ -33,11 +31,16 @@ import type { Appointment, ProgressLog } from "@/lib/types/appointment";
 function CheckAppointmentContent() {
   const searchParams = useSearchParams();
   const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [lookupNotice, setLookupNotice] = useState("");
+  const [lookupError, setLookupError] = useState("");
   const [loading, setLoading] = useState(false);
   const [notFound, setNotFound] = useState(false);
   
   // Patient Portal Session State
   const [patientAppointment, setPatientAppointment] = useState<Appointment | null>(null);
+  const [accessToken, setAccessToken] = useState<string>("");
   const [activePortalTab, setActivePortalTab] = useState<"status" | "prescription" | "progress">("status");
   const [copiedMeet, setCopiedMeet] = useState(false);
 
@@ -48,12 +51,15 @@ function CheckAppointmentContent() {
 
     if (id && token) {
       setLoading(true);
-      fetch(`/api/appointments/${id}?token=${token}`)
+      fetch(`/api/appointments/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`)
         .then((res) => res.json())
         .then((data) => {
           if (data.success && data.appointment) {
             setPatientAppointment(data.appointment);
+            setAccessToken(token);
             setActivePortalTab("status");
+          } else {
+            setLookupError(data.error || "Invalid or expired appointment link.");
           }
         })
         .catch((err) => console.error("Direct appointment load error:", err))
@@ -72,59 +78,41 @@ function CheckAppointmentContent() {
     e.preventDefault();
     setLoading(true);
     setNotFound(false);
-    setPatientAppointment(null);
+    setLookupError("");
+    setLookupNotice("");
 
     try {
-      // 1. Try server endpoint first
-      let foundAppointment: Appointment | null = null;
-      try {
-        const res = await fetch("/api/appointments/lookup", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone }),
-        });
-        const data = await res.json();
-        if (res.ok && data.success && data.appointment) {
-          foundAppointment = data.appointment;
-        }
-      } catch (apiErr) {
-        console.warn("Server lookup error, falling back to direct Firestore:", apiErr);
+      const res = await fetch("/api/appointments/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(otpSent ? { phone, otp } : { phone }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setLookupError(data.error || "Verification failed. Please check your details.");
+        return;
       }
 
-      // 2. Direct Firestore fallback if server was unavailable or failed
-      if (!foundAppointment) {
-        const lookup = await getAppointmentByPhone(phone);
-        if (lookup && lookup.appointmentId) {
-          const directAppt = await fetchAppointmentById(lookup.appointmentId).catch(() => null);
-          if (directAppt) {
-            foundAppointment = directAppt;
-          } else {
-            foundAppointment = {
-              id: lookup.appointmentId,
-              patientName: lookup.patientName,
-              patientPhone: lookup.patientPhone,
-              patientEmail: "",
-              doctorId: "default_doctor",
-              appointmentDate: lookup.appointmentDate,
-              appointmentTime: lookup.appointmentTime,
-              timezone: "Asia/Kolkata",
-              consultationType: "online",
-              status: lookup.status,
-              createdAt: new Date(),
-            };
-          }
-        }
+      if (data.otpRequired) {
+        setOtpSent(true);
+        setLookupNotice(
+          data.message ||
+            "If an appointment exists for this number, a 6-digit verification code has been sent to your registered WhatsApp/email."
+        );
+        return;
       }
 
-      if (foundAppointment) {
-        setPatientAppointment(foundAppointment);
+      if (data.success && data.appointment) {
+        setPatientAppointment(data.appointment);
+        setAccessToken(data.accessToken || "");
         setActivePortalTab("status");
       } else {
         setNotFound(true);
       }
     } catch (err) {
       console.error("Authentication error:", err);
-      setNotFound(true);
+      setLookupError("Unable to verify appointment right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -136,11 +124,11 @@ function CheckAppointmentContent() {
 
     setLoading(true);
     try {
-      const res = await fetch(`/api/appointments/${patientAppointment.id}/cancel`, {
+      const res = await fetch(`/api/appointments/${encodeURIComponent(patientAppointment.id)}/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          token: patientAppointment.accessSecret,
+          token: accessToken,
           reason: "Cancelled by patient via portal",
         }),
       });
@@ -160,7 +148,12 @@ function CheckAppointmentContent() {
 
   const handleLogout = () => {
     setPatientAppointment(null);
+    setAccessToken("");
     setPhone("");
+    setOtp("");
+    setOtpSent(false);
+    setLookupNotice("");
+    setLookupError("");
     setNotFound(false);
   };
 
@@ -173,13 +166,24 @@ function CheckAppointmentContent() {
     setLogSuccess(false);
 
     try {
-      const log: ProgressLog = {
-        rating: symptomRating,
-        notes: progressNotes,
-        loggedAt: new Date().toISOString()
-      };
+      const res = await fetch(
+        `/api/appointments/${encodeURIComponent(patientAppointment.id)}/progress`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token: accessToken,
+            rating: symptomRating,
+            notes: progressNotes,
+          }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to submit progress log.");
+      }
 
-      await addPatientProgressLog(patientAppointment.id, log);
+      const log: ProgressLog = data.progressLog;
       setLogSuccess(true);
       setProgressNotes("");
       
@@ -196,7 +200,7 @@ function CheckAppointmentContent() {
       setTimeout(() => setLogSuccess(false), 4000);
     } catch (err) {
       console.error("Log submission error:", err);
-      setLogError("Failed to submit progress log. Please try again.");
+      setLogError(err instanceof Error ? err.message : "Failed to submit progress log. Please try again.");
     } finally {
       setSubmittingLog(false);
     }
@@ -253,23 +257,73 @@ function CheckAppointmentContent() {
               <input
                 required
                 type="tel"
+                disabled={otpSent}
                 placeholder="Phone number (+91 XXXXX XXXXX)"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-4 py-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sage-400"
+                className="w-full px-4 py-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 disabled:opacity-60"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-color)",
                   color: "var(--text-primary)",
                 }}
               />
+
+              {otpSent && (
+                <div className="space-y-2">
+                  <input
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="Enter 6-digit verification code"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="w-full px-4 py-3 border rounded-xl text-sm tracking-widest font-mono focus:outline-none focus:ring-2 focus:ring-sage-400"
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--border-color)",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpSent(false);
+                      setOtp("");
+                      setLookupNotice("");
+                      setLookupError("");
+                    }}
+                    className="text-xs text-sage-600 hover:underline"
+                  >
+                    Use a different phone number
+                  </button>
+                </div>
+              )}
+
+              {lookupNotice && (
+                <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                  {lookupNotice}
+                </p>
+              )}
+
+              {lookupError && (
+                <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 p-3 rounded-xl border border-rose-200 dark:border-rose-800">
+                  {lookupError}
+                </p>
+              )}
+
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full bg-sage-500 text-white py-3 rounded-xl flex items-center justify-center gap-2 font-medium hover:bg-sage-600 transition-colors disabled:opacity-60"
               >
                 <Search className="w-4 h-4" />
-                {loading ? "Verifying..." : "Enter Portal"}
+                {loading
+                  ? "Verifying..."
+                  : otpSent
+                  ? "Verify Code & Enter Portal"
+                  : "Send Verification Code"}
               </button>
             </form>
 

@@ -121,3 +121,38 @@ export function verifyOAuthState<T = Record<string, unknown>>(state: string): T 
     return null;
   }
 }
+
+export interface AppointmentAccessPayload {
+  appointmentId: string;
+  scope: "patient_appointment";
+  exp: number;
+}
+
+/**
+ * Mints a short-lived HMAC-signed access token for a specific appointment.
+ */
+export function createAppointmentAccessToken(
+  appointmentId: string,
+  ttlMs = 30 * 24 * 60 * 60 * 1000 // 30 days default for patient booking links
+): string {
+  return signOAuthState({
+    appointmentId,
+    scope: "patient_appointment",
+    exp: Date.now() + ttlMs,
+  });
+}
+
+/**
+ * Verifies an HMAC-signed appointment access token and checks expiry & appointment binding.
+ */
+export function verifyAppointmentAccessToken(
+  token: string,
+  expectedAppointmentId?: string
+): AppointmentAccessPayload | null {
+  const payload = verifyOAuthState<AppointmentAccessPayload>(token);
+  if (!payload) return null;
+  if (payload.scope !== "patient_appointment" || !payload.appointmentId) return null;
+  if (typeof payload.exp !== "number" || Date.now() > payload.exp) return null;
+  if (expectedAppointmentId && payload.appointmentId !== expectedAppointmentId) return null;
+  return payload;
+}

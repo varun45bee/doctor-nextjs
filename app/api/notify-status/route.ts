@@ -17,10 +17,16 @@ export async function POST(req: NextRequest) {
     if (!verifyWorkerSecret(req)) {
       try {
         await authenticateDoctorRequest(req);
-      } catch {
+      } catch (authErr: unknown) {
+        const authMsg = authErr instanceof Error ? authErr.message : "";
+        const isForbidden = authMsg.startsWith("FORBIDDEN");
         return NextResponse.json(
-          { error: "UNAUTHORIZED: Only authorized clinic personnel can dispatch patient notifications." },
-          { status: 403 }
+          {
+            error: isForbidden
+              ? "FORBIDDEN: Only authorized clinic personnel can dispatch patient notifications."
+              : "UNAUTHORIZED: Valid authentication credentials required.",
+          },
+          { status: isForbidden ? 403 : 401 }
         );
       }
     }
