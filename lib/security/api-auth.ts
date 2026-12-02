@@ -41,9 +41,10 @@ export async function authenticateDoctorRequest(
   req: NextRequest
 ): Promise<AuthenticatedDoctor> {
   const decoded = await authenticateFirebaseUser(req);
-  const email = decoded.email?.toLowerCase();
+  const email = decoded.email?.toLowerCase() || "";
+  const hasDoctorClaim = decoded.role === "doctor" || decoded.doctor === true;
 
-  if (!email || !isAllowedDoctorEmail(email)) {
+  if (!hasDoctorClaim && (!email || !isAllowedDoctorEmail(email))) {
     throw new Error("FORBIDDEN: User does not have doctor privileges.");
   }
 

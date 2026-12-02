@@ -58,7 +58,10 @@ function LoginContent() {
       if (isDoctor) {
         router.replace("/doctor");
       } else {
-        router.replace(redirectTarget);
+        const patientDest = redirectTarget.startsWith("/doctor")
+          ? "/book-appointment"
+          : redirectTarget;
+        router.replace(patientDest);
       }
     }
   }, [user, isDoctor, loading, redirectTarget, router]);

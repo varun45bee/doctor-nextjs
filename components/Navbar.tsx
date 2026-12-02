@@ -315,7 +315,7 @@ export default function Navbar() {
               className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-full border border-sage-400 text-sage-600 hover:bg-sage-50 dark:hover:bg-sage-900 transition-colors font-medium"
             >
               <LayoutDashboard className="w-4 h-4" />
-              <span className="hidden sm:inline">Doctor Portal</span>
+              <span className="hidden sm:inline">Doctor Dashboard</span>
             </Link>
           )}
 

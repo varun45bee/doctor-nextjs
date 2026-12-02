@@ -15,7 +15,7 @@ export default function DoctorGuard({
 
   useEffect(() => {
     if (!loading && !user) {
-      router.replace("/");
+      router.replace("/login?redirect=/doctor");
     }
   }, [loading, user, router]);
 

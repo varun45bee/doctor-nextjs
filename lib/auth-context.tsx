@@ -20,7 +20,6 @@ import {
 } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase";
-import { isDoctorEmail } from "@/lib/firestore/doctors";
 import {
   getPatientProfile,
 } from "@/lib/services/patient-profile";
@@ -60,6 +59,24 @@ type AuthContextType = {
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
+async function verifyDoctorRoleOnServer(firebaseUser: User): Promise<boolean> {
+  try {
+    const idToken = await firebaseUser.getIdToken();
+    const res = await fetch("/api/auth/role", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => null);
+    return Boolean(data?.isDoctor);
+  } catch {
+    return false;
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -121,9 +138,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         setUser(firebaseUser);
-        const doctorStatus = firebaseUser.email
-          ? await isDoctorEmail(firebaseUser.email)
-          : false;
+        const doctorStatus = await verifyDoctorRoleOnServer(firebaseUser);
         setIsDoctor(doctorStatus);
         await fetchProfileForUser(firebaseUser, doctorStatus);
       } else {
@@ -158,15 +173,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return false;
         }
 
-        const allowedDoctor = await isDoctorEmail(email);
+        const allowedDoctor = await verifyDoctorRoleOnServer(result.user);
 
         if (allowedDoctor) {
           setIsDoctor(true);
           setRole("doctor");
-          const docProfile = await getPatientProfile(result.user.uid);
+          const docProfile = await getPatientProfile(result.user.uid).catch(() => null);
           setUserProfile(docProfile);
           setIsLoginModalOpen(false);
-          router.push(preferredRedirect || "/doctor");
+          const doctorTarget =
+            preferredRedirect && preferredRedirect.startsWith("/doctor")
+              ? preferredRedirect
+              : "/doctor";
+          router.push(doctorTarget);
           return true;
         } else {
           setIsDoctor(false);
@@ -174,7 +193,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const profile = await getPatientProfile(result.user.uid).catch(() => null);
           setUserProfile(profile);
           setIsLoginModalOpen(false);
-          router.push(preferredRedirect || "/book-appointment");
+          const patientTarget =
+            preferredRedirect && !preferredRedirect.startsWith("/doctor")
+              ? preferredRedirect
+              : "/book-appointment";
+          router.push(patientTarget);
           return true;
         }
       } catch (err) {
@@ -199,16 +222,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const cleanEmail = email.trim().toLowerCase();
         const result = await signInWithEmailAndPassword(auth, cleanEmail, password);
-        const userEmail = result.user.email?.toLowerCase();
-        const allowedDoctor = userEmail ? await isDoctorEmail(userEmail) : false;
+        const allowedDoctor = await verifyDoctorRoleOnServer(result.user);
 
         if (allowedDoctor) {
           setIsDoctor(true);
           setRole("doctor");
-          const docProfile = await getPatientProfile(result.user.uid);
+          const docProfile = await getPatientProfile(result.user.uid).catch(() => null);
           setUserProfile(docProfile);
           setIsLoginModalOpen(false);
-          router.push(preferredRedirect || "/doctor");
+          const doctorTarget =
+            preferredRedirect && preferredRedirect.startsWith("/doctor")
+              ? preferredRedirect
+              : "/doctor";
+          router.push(doctorTarget);
           return true;
         } else {
           setIsDoctor(false);
@@ -216,7 +242,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const profile = await getPatientProfile(result.user.uid).catch(() => null);
           setUserProfile(profile);
           setIsLoginModalOpen(false);
-          router.push(preferredRedirect || "/book-appointment");
+          const patientTarget =
+            preferredRedirect && !preferredRedirect.startsWith("/doctor")
+              ? preferredRedirect
+              : "/book-appointment";
+          router.push(patientTarget);
           return true;
         }
       } catch (err: unknown) {
