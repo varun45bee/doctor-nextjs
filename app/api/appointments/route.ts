@@ -4,11 +4,24 @@ import { isValidPhone } from "@/lib/phone-validation";
 import { getAdminAuth } from "@/lib/firebase-admin";
 import { isSlotInPast } from "@/lib/utils/timezone";
 import { createAppointmentAccessToken } from "@/lib/security/encryption";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.ip ||
+      "unknown";
+    const rl = checkRateLimit(`appointments:create:${clientIp}`, 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many booking requests. Please wait a few minutes and try again." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
 
     const {

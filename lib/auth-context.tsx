@@ -23,7 +23,6 @@ import { auth } from "@/lib/firebase";
 import { isDoctorEmail } from "@/lib/firestore/doctors";
 import {
   getPatientProfile,
-  initializePatientProfileIfNew,
 } from "@/lib/services/patient-profile";
 import type { UserProfile, UserRole } from "@/lib/types/patient";
 import { getAuthErrorMessage } from "@/lib/auth-errors";
@@ -79,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loginInitialMode, setLoginInitialMode] = useState<"signin" | "signup">("signin");
 
   const openLoginModal = useCallback((preferredRedirect?: string, initialMode?: "signin" | "signup") => {
-    setLoginRedirectUrl(preferredRedirect || "/patient/profile");
+    setLoginRedirectUrl(preferredRedirect || "/book-appointment");
     setLoginInitialMode(initialMode || "signin");
     setIsLoginModalOpen(true);
   }, []);
@@ -93,21 +92,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (firebaseUser: User, doctorStatus: boolean) => {
       setProfileLoading(true);
       try {
-        if (doctorStatus) {
-          setRole("doctor");
-          const profile = await getPatientProfile(firebaseUser.uid);
-          setUserProfile(profile);
-        } else {
-          setRole("patient");
-          const profile = await initializePatientProfileIfNew({
-            uid: firebaseUser.uid,
-            email: firebaseUser.email,
-            displayName: firebaseUser.displayName,
-            photoURL: firebaseUser.photoURL ?? null,
-            emailVerified: firebaseUser.emailVerified,
-          });
-          setUserProfile(profile);
-        }
+        setRole(doctorStatus ? "doctor" : "patient");
+        const profile = await getPatientProfile(firebaseUser.uid).catch(() => null);
+        setUserProfile(profile);
       } catch (err) {
         console.error("Failed to load user profile:", err);
       } finally {
@@ -184,17 +171,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           setIsDoctor(false);
           setRole("patient");
-          const profile = await initializePatientProfileIfNew({
-            uid: result.user.uid,
-            email: result.user.email,
-            displayName: result.user.displayName,
-            photoURL: result.user.photoURL || null,
-            provider: "google.com",
-            emailVerified: result.user.emailVerified,
-          });
+          const profile = await getPatientProfile(result.user.uid).catch(() => null);
           setUserProfile(profile);
           setIsLoginModalOpen(false);
-          router.push(preferredRedirect || "/patient/profile");
+          router.push(preferredRedirect || "/book-appointment");
           return true;
         }
       } catch (err) {
@@ -233,17 +213,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           setIsDoctor(false);
           setRole("patient");
-          const profile = await initializePatientProfileIfNew({
-            uid: result.user.uid,
-            email: result.user.email,
-            displayName: result.user.displayName,
-            photoURL: result.user.photoURL || null,
-            provider: "password",
-            emailVerified: result.user.emailVerified,
-          });
+          const profile = await getPatientProfile(result.user.uid).catch(() => null);
           setUserProfile(profile);
           setIsLoginModalOpen(false);
-          router.push(preferredRedirect || "/patient/profile");
+          router.push(preferredRedirect || "/book-appointment");
           return true;
         }
       } catch (err: unknown) {
@@ -268,28 +241,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const cleanEmail = email.trim().toLowerCase();
-        const cleanName = fullName.trim() || "Patient";
+        const cleanName = fullName.trim();
         const result = await createUserWithEmailAndPassword(auth, cleanEmail, password);
 
-        try {
-          await updateProfile(result.user, { displayName: cleanName });
-        } catch (upErr) {
-          console.warn("Could not set displayName on user:", upErr);
+        if (cleanName) {
+          try {
+            await updateProfile(result.user, { displayName: cleanName });
+          } catch (upErr) {
+            console.warn("Could not set displayName on user:", upErr);
+          }
         }
 
         setIsDoctor(false);
         setRole("patient");
-        const profile = await initializePatientProfileIfNew({
-          uid: result.user.uid,
-          email: result.user.email,
-          displayName: cleanName,
-          photoURL: null,
-          provider: "password",
-          emailVerified: result.user.emailVerified,
-        });
-        setUserProfile(profile);
+        setUserProfile(null);
         setIsLoginModalOpen(false);
-        router.push(preferredRedirect || "/patient/profile");
+        router.push(preferredRedirect || "/book-appointment");
         return true;
       } catch (err: unknown) {
         console.error("Email sign-up error:", err);

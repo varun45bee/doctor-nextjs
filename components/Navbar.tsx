@@ -423,7 +423,7 @@ export default function Navbar() {
           {!loading && !user && (
             <button
               type="button"
-              onClick={() => openLoginModal("/patient/profile")}
+              onClick={() => openLoginModal("/book-appointment")}
               className="flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-full border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-sage-600 hover:bg-sage-50 dark:hover:bg-sage-950/40 transition-colors font-medium cursor-pointer"
             >
               <User className="w-4 h-4" />
@@ -620,7 +620,7 @@ export default function Navbar() {
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
-                  openLoginModal("/patient/profile");
+                  openLoginModal("/book-appointment");
                 }}
                 className="block w-full text-left py-2 text-sage-800 dark:text-sage-200 font-medium cursor-pointer"
               >

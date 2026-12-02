@@ -101,7 +101,7 @@ export default function LoginModal({
 
   if (!isOpen) return null;
 
-  const targetRedirect = redirectUrl || "/patient/profile";
+  const targetRedirect = redirectUrl || "/book-appointment";
 
   // Google Sign-In Handler
   const handleGoogleSignIn = async () => {
@@ -163,11 +163,6 @@ export default function LoginModal({
     e.preventDefault();
     setLocalError(null);
     clearAuthError();
-
-    if (!fullName.trim() || fullName.trim().length < 2) {
-      setLocalError("Please enter your full name (at least 2 characters).");
-      return;
-    }
 
     if (!signUpEmail.trim() || !EMAIL_REGEX.test(signUpEmail.trim())) {
       setLocalError("Please enter a valid email address (e.g. yourname@gmail.com).");
@@ -569,15 +564,14 @@ export default function LoginModal({
               </div>
 
               <form onSubmit={handleSignUpSubmit} className="space-y-3">
-                {/* Full Name */}
+                {/* Full Name (Optional) */}
                 <div className="relative">
                   <User className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
-                    required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Full name"
+                    placeholder="Full name (optional)"
                     disabled={submitting}
                     className="w-full pl-11 pr-4 py-3 rounded-full border border-zinc-250 dark:border-zinc-700 bg-white dark:bg-zinc-900/60 text-xs sm:text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#0d4a36]/25 focus:border-[#0d4a36] transition"
                   />

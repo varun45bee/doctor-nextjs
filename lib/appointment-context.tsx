@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useState } from "react";
+import { useRouter } from "next/navigation";
 import AppointmentModal from "@/components/AppointmentModal";
 import AiIntakeModal from "@/components/AiIntakeModal";
 
@@ -19,14 +20,20 @@ type AppointmentContextType = {
 const AppointmentContext = createContext<AppointmentContextType | null>(null);
 
 export function AppointmentProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [defaultCondition, setDefaultCondition] = useState("");
   const [isAiIntakeOpen, setIsAiIntakeOpen] = useState(false);
 
-  const openAppointment = useCallback((options?: AppointmentOptions) => {
-    setDefaultCondition(options?.condition ?? "");
-    setIsOpen(true);
-  }, []);
+  const openAppointment = useCallback(
+    (options?: AppointmentOptions) => {
+      const target = options?.condition
+        ? `/book-appointment?condition=${encodeURIComponent(options.condition)}`
+        : "/book-appointment";
+      router.push(target);
+    },
+    [router]
+  );
 
   const closeAppointment = useCallback(() => {
     setIsOpen(false);
