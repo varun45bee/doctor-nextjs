@@ -8,6 +8,7 @@ import {
 import {
   enqueueNotificationJob,
   dispatchNotificationJobNow,
+  sendDoctorBookingNotification,
 } from "@/lib/services/notification-service";
 import { logAuditEvent } from "@/lib/services/audit-service";
 import { verifyAppointmentAccessToken } from "@/lib/security/encryption";
@@ -119,7 +120,23 @@ export async function createAppointmentBooking(
     console.warn("Could not write appointment_lookup doc:", lookupErr);
   }
 
-  // 7. Enqueue durable notification job (Email & WhatsApp) and await immediate dispatch
+  // 7. Notify Dr. Pratima Agale of the new booking (non-blocking for booking validity)
+  await sendDoctorBookingNotification({
+    appointmentId,
+    patientName: input.patientName,
+    patientEmail: input.patientEmail,
+    patientPhone: input.patientPhone,
+    consultationType: input.consultationType,
+    appointmentDate: input.appointmentDate,
+    appointmentTime: input.appointmentTime,
+    consultationReason: input.condition || input.message,
+    createdAtIso: new Date().toISOString(),
+    status: "Confirmed",
+  }).catch((docErr) => {
+    console.warn("Doctor booking notification failed (appointment preserved):", docErr);
+  });
+
+  // 8. Enqueue durable notification job (Email & WhatsApp) and await immediate dispatch
   const jobId = await enqueueNotificationJob(
     {
       appointmentId,

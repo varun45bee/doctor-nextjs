@@ -16,6 +16,7 @@ import {
 import {
   buildConfirmationEmail,
   buildCancellationEmail,
+  buildDoctorNewBookingEmail,
   buildWhatsAppTextMessage,
 } from "../lib/notifications/templates.ts";
 
@@ -118,4 +119,33 @@ test("WhatsApp Messages: Online confirmation text format", () => {
   assert.ok(msg.includes("*CONFIRMED*"));
   assert.ok(msg.includes("Sneha Sharma"));
   assert.ok(msg.includes("Online Video Consultation"));
+});
+
+test("Email & Notification Templates: Doctor new booking notification includes all required fields and escapes HTML", () => {
+  const email = buildDoctorNewBookingEmail({
+    appointmentId: "appt_doc_999",
+    patientName: "Priya <script>alert(1)</script> Joshi",
+    patientEmail: "priya@example.com",
+    patientPhone: "+91 9876543210",
+    consultationType: "in-person",
+    appointmentDate: "2026-12-10",
+    appointmentTime: "11:00",
+    consultationReason: "PCOS follow-up",
+    createdAtIso: "2026-12-02T15:00:00.000Z",
+    status: "Confirmed",
+  });
+
+  assert.strictEqual(
+    email.subject,
+    "New Appointment Booking Received – Dr. Pratima Agale"
+  );
+  assert.ok(email.html.includes("appt_doc_999"));
+  assert.ok(email.html.includes("priya@example.com"));
+  assert.ok(email.html.includes("+91 9876543210"));
+  assert.ok(email.html.includes("In-Person Clinic Visit"));
+  assert.ok(email.html.includes("2026-12-10"));
+  assert.ok(email.html.includes("11:00 (IST)"));
+  assert.ok(email.html.includes("PCOS follow-up"));
+  assert.ok(email.html.includes("Confirmed"));
+  assert.ok(!email.html.includes("<script>alert(1)</script>"));
 });

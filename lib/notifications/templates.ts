@@ -262,6 +262,72 @@ export function buildDoctorNotificationEmail(p: EmailTemplateParams): { subject:
   };
 }
 
+export interface DoctorNewBookingEmailParams {
+  appointmentId: string;
+  patientName: string;
+  patientEmail: string;
+  patientPhone: string;
+  consultationType: ConsultationType;
+  appointmentDate: string;
+  appointmentTime: string;
+  consultationReason?: string;
+  createdAtIso: string;
+  status: string;
+  baseUrl?: string;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function buildDoctorNewBookingEmail(p: DoctorNewBookingEmailParams): {
+  subject: string;
+  html: string;
+} {
+  const isOnline = p.consultationType === "online";
+  const createdFormatted = formatInKolkata(p.createdAtIso, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const reason = p.consultationReason?.trim();
+
+  const content = `
+    <h2 style="color: #2f4a3d; font-size: 20px; font-weight: 700; margin-top: 0; margin-bottom: 12px;">
+      New Appointment Booking Received
+    </h2>
+    <p style="font-size: 14px; line-height: 1.6; color: #4a5568; margin-top: 0;">
+      A patient has submitted a new appointment booking on the clinic website.
+    </p>
+
+    <div style="background-color: #f7faf8; border: 1px solid #e6f0ea; border-radius: 8px; padding: 16px; margin: 20px 0; font-size: 14px; color: #2d3748;">
+      <p style="margin: 6px 0;"><strong>Appointment ID:</strong> ${escapeHtml(p.appointmentId)}</p>
+      <p style="margin: 6px 0;"><strong>Current Status:</strong> ${escapeHtml(p.status)}</p>
+      <p style="margin: 6px 0;"><strong>Patient Name:</strong> ${escapeHtml(p.patientName)}</p>
+      <p style="margin: 6px 0;"><strong>Patient Email:</strong> ${escapeHtml(p.patientEmail)}</p>
+      <p style="margin: 6px 0;"><strong>Patient Mobile:</strong> ${escapeHtml(p.patientPhone)}</p>
+      <p style="margin: 6px 0;"><strong>Appointment Type:</strong> ${isOnline ? "Online Video Consultation" : "In-Person Clinic Visit"}</p>
+      <p style="margin: 6px 0;"><strong>Appointment Date:</strong> ${escapeHtml(p.appointmentDate)}</p>
+      <p style="margin: 6px 0;"><strong>Appointment Time:</strong> ${escapeHtml(p.appointmentTime)} (IST)</p>
+      ${reason ? `<p style="margin: 6px 0;"><strong>Consultation Reason:</strong> ${escapeHtml(reason)}</p>` : ""}
+      <p style="margin: 6px 0;"><strong>Booked At:</strong> ${escapeHtml(createdFormatted)} (IST)</p>
+    </div>
+
+    <p style="font-size: 13px; color: #718096;">
+      Review this appointment in the <a href="${p.baseUrl || CLINIC_SITE}/doctor" style="color:#2f4a3d;font-weight:600;">Doctor Dashboard</a>.
+    </p>
+  `;
+
+  return {
+    subject: "New Appointment Booking Received – Dr. Pratima Agale",
+    html: baseEmailWrapper(content, `New booking from ${escapeHtml(p.patientName)} on ${escapeHtml(p.appointmentDate)} at ${escapeHtml(p.appointmentTime)}`),
+  };
+}
+
 export function buildWhatsAppTextMessage(
   type: "confirmed" | "cancelled" | "rescheduled" | "reminder",
   p: EmailTemplateParams

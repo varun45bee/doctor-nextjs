@@ -4,11 +4,78 @@ import {
   buildConfirmationEmail,
   buildCancellationEmail,
   buildRescheduledEmail,
-  buildDoctorNotificationEmail,
+  buildDoctorNewBookingEmail,
   buildWhatsAppTextMessage,
+  type DoctorNewBookingEmailParams,
   EmailTemplateParams,
 } from "@/lib/notifications/templates";
 import { getAppBaseUrl } from "@/lib/utils/url";
+
+export function getDoctorNotificationEmail(): string | undefined {
+  const explicit = process.env.DOCTOR_NOTIFICATION_EMAIL?.trim();
+  if (explicit) return explicit;
+  const fromAllowed = process.env.NEXT_PUBLIC_ALLOWED_DOCTOR_EMAIL?.split(",")[0]?.trim();
+  return fromAllowed || undefined;
+}
+
+/**
+ * Sends a one-time Brevo email to Dr. Pratima Agale when a new appointment is booked.
+ * Uses a deterministic Firestore marker to prevent duplicate notifications and never throws.
+ */
+export async function sendDoctorBookingNotification(
+  params: Omit<DoctorNewBookingEmailParams, "baseUrl">
+): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
+  const doctorEmail = getDoctorNotificationEmail();
+  if (!doctorEmail) {
+    console.warn("Doctor notification email not configured; skipping doctor booking alert.");
+    return { sent: false, skipped: true, error: "Doctor email not configured" };
+  }
+
+  const db = getAdminDb();
+  const markerRef = db
+    .collection("notificationJobs")
+    .doc(`${params.appointmentId}_doctor_booking`);
+
+  let claimed = false;
+  try {
+    await db.runTransaction(async (tx) => {
+      const existing = await tx.get(markerRef);
+      if (existing.exists) return;
+      tx.set(markerRef, {
+        id: markerRef.id,
+        appointmentId: params.appointmentId,
+        type: "doctor_new_booking",
+        recipient: doctorEmail,
+        status: "processing",
+        createdAt: new Date().toISOString(),
+      });
+      claimed = true;
+    });
+  } catch (err) {
+    console.warn("Failed to claim doctor booking notification marker:", err);
+    return { sent: false, error: "Failed to claim notification marker" };
+  }
+
+  if (!claimed) {
+    return { sent: false, skipped: true };
+  }
+
+  const tpl = buildDoctorNewBookingEmail({
+    ...params,
+    baseUrl: getAppBaseUrl(),
+  });
+
+  const res = await sendEmailWithBrevo(doctorEmail, tpl.subject, tpl.html);
+  await markerRef
+    .update({
+      status: res.success ? "completed" : "failed",
+      completedAt: new Date().toISOString(),
+      lastError: res.error || null,
+    })
+    .catch(() => {});
+
+  return { sent: res.success, error: res.error };
+}
 
 export async function sendEmailWithBrevo(
   to: string,
@@ -244,18 +311,6 @@ export async function executeNotificationJob(
       emailSent = true;
     } else {
       errors.push(`Email error: ${emailRes.error}`);
-    }
-
-    // Also notify doctor on booking confirmation
-    if (job.type === "booking_confirmed") {
-      const doctorEmail =
-        process.env.NEXT_PUBLIC_ALLOWED_DOCTOR_EMAIL?.split(",")[0]?.trim();
-      if (doctorEmail) {
-        const docTpl = buildDoctorNotificationEmail(tplParams);
-        await sendEmailWithBrevo(doctorEmail, docTpl.subject, docTpl.html).catch(
-          () => {}
-        );
-      }
     }
   }
 
