@@ -127,12 +127,12 @@ test("Email & Notification Templates: Doctor new booking notification includes a
     patientName: "Priya <script>alert(1)</script> Joshi",
     patientEmail: "priya@example.com",
     patientPhone: "+91 9876543210",
-    consultationType: "in-person",
+    consultationType: "online",
     appointmentDate: "2026-12-10",
     appointmentTime: "11:00",
     consultationReason: "PCOS follow-up",
     createdAtIso: "2026-12-02T15:00:00.000Z",
-    status: "Confirmed",
+    status: "Pending",
   });
 
   assert.strictEqual(
@@ -142,10 +142,25 @@ test("Email & Notification Templates: Doctor new booking notification includes a
   assert.ok(email.html.includes("appt_doc_999"));
   assert.ok(email.html.includes("priya@example.com"));
   assert.ok(email.html.includes("+91 9876543210"));
-  assert.ok(email.html.includes("In-Person Clinic Visit"));
-  assert.ok(email.html.includes("2026-12-10"));
-  assert.ok(email.html.includes("11:00 (IST)"));
+  assert.ok(email.html.includes("Online Consultation"));
+  assert.ok(email.html.includes("11:00 IST"));
   assert.ok(email.html.includes("PCOS follow-up"));
-  assert.ok(email.html.includes("Confirmed"));
+  assert.ok(email.html.includes("Pending"));
+  assert.ok(email.html.includes("View Appointment"));
+  assert.ok(email.html.includes("/doctor"));
   assert.ok(!email.html.includes("<script>alert(1)</script>"));
+
+  const emailWithoutReason = buildDoctorNewBookingEmail({
+    appointmentId: "appt_doc_1000",
+    patientName: "Asha Kulkarni",
+    patientEmail: "asha@example.com",
+    patientPhone: "+91 9876543211",
+    consultationType: "online",
+    appointmentDate: "2026-12-11",
+    appointmentTime: "16:00",
+    createdAtIso: "2026-12-02T15:05:00.000Z",
+    status: "Confirmed",
+  });
+  assert.ok(emailWithoutReason.html.includes("Not specified"));
+  assert.ok(emailWithoutReason.html.includes("Confirmed"));
 });

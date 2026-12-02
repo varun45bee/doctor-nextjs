@@ -105,9 +105,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (consultationType !== "online" && consultationType !== "in-person") {
+    if (consultationType !== "online") {
       return NextResponse.json(
-        { success: false, error: "Consultation type must be 'online' or 'in-person'." },
+        { success: false, error: "Only online consultations are supported." },
         { status: 400 }
       );
     }

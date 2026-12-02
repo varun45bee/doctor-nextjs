@@ -289,42 +289,91 @@ export function buildDoctorNewBookingEmail(p: DoctorNewBookingEmailParams): {
   subject: string;
   html: string;
 } {
-  const isOnline = p.consultationType === "online";
+  const appointmentDateFormatted = formatInKolkata(`${p.appointmentDate}T00:00:00+05:30`, {
+    dateStyle: "medium",
+  });
   const createdFormatted = formatInKolkata(p.createdAtIso, {
     dateStyle: "medium",
     timeStyle: "short",
   });
   const reason = p.consultationReason?.trim();
+  const statusLabel = p.status?.trim() || "Pending";
+  const isConfirmed = statusLabel.toLowerCase() === "confirmed";
+  const statusBg = isConfirmed ? "#e6f4ea" : "#fef7e0";
+  const statusColor = isConfirmed ? "#1e6f43" : "#92400e";
+  const dashboardUrl = `${p.baseUrl || CLINIC_SITE}/doctor`;
 
   const content = `
-    <h2 style="color: #2f4a3d; font-size: 20px; font-weight: 700; margin-top: 0; margin-bottom: 12px;">
+    <h2 style="color: #2f4a3d; font-size: 20px; font-weight: 700; margin-top: 0; margin-bottom: 10px;">
       New Appointment Booking Received
     </h2>
-    <p style="font-size: 14px; line-height: 1.6; color: #4a5568; margin-top: 0;">
-      A patient has submitted a new appointment booking on the clinic website.
+    <p style="font-size: 14px; line-height: 1.6; color: #4a5568; margin-top: 0; margin-bottom: 20px;">
+      A patient has submitted a new online consultation booking. Please review the details below:
     </p>
 
-    <div style="background-color: #f7faf8; border: 1px solid #e6f0ea; border-radius: 8px; padding: 16px; margin: 20px 0; font-size: 14px; color: #2d3748;">
-      <p style="margin: 6px 0;"><strong>Appointment ID:</strong> ${escapeHtml(p.appointmentId)}</p>
-      <p style="margin: 6px 0;"><strong>Current Status:</strong> ${escapeHtml(p.status)}</p>
-      <p style="margin: 6px 0;"><strong>Patient Name:</strong> ${escapeHtml(p.patientName)}</p>
-      <p style="margin: 6px 0;"><strong>Patient Email:</strong> ${escapeHtml(p.patientEmail)}</p>
-      <p style="margin: 6px 0;"><strong>Patient Mobile:</strong> ${escapeHtml(p.patientPhone)}</p>
-      <p style="margin: 6px 0;"><strong>Appointment Type:</strong> ${isOnline ? "Online Video Consultation" : "In-Person Clinic Visit"}</p>
-      <p style="margin: 6px 0;"><strong>Appointment Date:</strong> ${escapeHtml(p.appointmentDate)}</p>
-      <p style="margin: 6px 0;"><strong>Appointment Time:</strong> ${escapeHtml(p.appointmentTime)} (IST)</p>
-      ${reason ? `<p style="margin: 6px 0;"><strong>Consultation Reason:</strong> ${escapeHtml(reason)}</p>` : ""}
-      <p style="margin: 6px 0;"><strong>Booked At:</strong> ${escapeHtml(createdFormatted)} (IST)</p>
-    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f7faf8; border: 1px solid #d9e6de; border-radius: 8px; margin-bottom: 24px;">
+      <tr>
+        <td style="padding: 16px 20px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size: 14px; color: #2d3748; line-height: 1.5;">
+            <tr>
+              <td style="padding: 6px 0; color: #718096; width: 40%; vertical-align: top;">Appointment ID</td>
+              <td style="padding: 6px 0; font-weight: 600; color: #2f4a3d; font-family: monospace;">${escapeHtml(p.appointmentId)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096; vertical-align: top;">Status</td>
+              <td style="padding: 6px 0;">
+                <span style="display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background-color: ${statusBg}; color: ${statusColor};">
+                  ${escapeHtml(statusLabel)}
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096; vertical-align: top;">Consultation Type</td>
+              <td style="padding: 6px 0; font-weight: 600;">Online Consultation</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096; vertical-align: top;">Date &amp; Time</td>
+              <td style="padding: 6px 0; font-weight: 600;">${escapeHtml(appointmentDateFormatted)} • ${escapeHtml(p.appointmentTime)} IST</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096; vertical-align: top;">Patient Name</td>
+              <td style="padding: 6px 0; font-weight: 600;">${escapeHtml(p.patientName)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096; vertical-align: top;">Patient Email</td>
+              <td style="padding: 6px 0;">${escapeHtml(p.patientEmail)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096; vertical-align: top;">Patient Mobile</td>
+              <td style="padding: 6px 0;">${escapeHtml(p.patientPhone)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096; vertical-align: top;">Consultation Reason</td>
+              <td style="padding: 6px 0; color: ${reason ? "#2d3748" : "#718096"};">${reason ? escapeHtml(reason) : "Not specified"}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096; vertical-align: top;">Booked At</td>
+              <td style="padding: 6px 0;">${escapeHtml(createdFormatted)} IST</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
 
-    <p style="font-size: 13px; color: #718096;">
-      Review this appointment in the <a href="${p.baseUrl || CLINIC_SITE}/doctor" style="color:#2f4a3d;font-weight:600;">Doctor Dashboard</a>.
-    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center" style="padding: 4px 0 8px;">
+          <a href="${dashboardUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #2f4a3d; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 28px; border-radius: 999px;">
+            View Appointment
+          </a>
+        </td>
+      </tr>
+    </table>
   `;
 
   return {
     subject: "New Appointment Booking Received – Dr. Pratima Agale",
-    html: baseEmailWrapper(content, `New booking from ${escapeHtml(p.patientName)} on ${escapeHtml(p.appointmentDate)} at ${escapeHtml(p.appointmentTime)}`),
+    html: baseEmailWrapper(content, `New online booking from ${escapeHtml(p.patientName)} on ${escapeHtml(appointmentDateFormatted)} at ${escapeHtml(p.appointmentTime)} IST`),
   };
 }
 

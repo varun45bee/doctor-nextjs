@@ -121,6 +121,7 @@ export async function createAppointmentBooking(
   }
 
   // 7. Notify Dr. Pratima Agale of the new booking (non-blocking for booking validity)
+  const actualStatus = String(updates.status || tempAppointment.status || "Pending");
   await sendDoctorBookingNotification({
     appointmentId,
     patientName: input.patientName,
@@ -131,7 +132,7 @@ export async function createAppointmentBooking(
     appointmentTime: input.appointmentTime,
     consultationReason: input.condition || input.message,
     createdAtIso: new Date().toISOString(),
-    status: "Confirmed",
+    status: actualStatus,
   }).catch((docErr) => {
     console.warn("Doctor booking notification failed (appointment preserved):", docErr);
   });

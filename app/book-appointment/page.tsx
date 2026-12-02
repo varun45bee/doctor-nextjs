@@ -10,7 +10,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Video,
-  MapPin,
   User,
   Phone,
   Mail,
@@ -41,7 +40,7 @@ const DEFAULT_SLOTS = [
 ];
 
 const STEPS = [
-  "Type",
+  "Consultation",
   "Date & Time",
   "Details",
   "Review",
@@ -69,7 +68,7 @@ function BookAppointmentContent() {
   const { user, loading: authLoading } = useAuth();
 
   const [step, setStep] = useState<number>(1);
-  const [consultationType, setConsultationType] = useState<ConsultationType>("online");
+  const consultationType: ConsultationType = "online";
   const [appointmentDate, setAppointmentDate] = useState<string>(getTomorrowIso);
   const [appointmentTime, setAppointmentTime] = useState<string>("");
   const [patientName, setPatientName] = useState<string>("");
@@ -286,44 +285,44 @@ function BookAppointmentContent() {
 
   return (
     <div
-      className="min-h-screen py-10 px-4 sm:px-6 lg:px-8"
+      className="min-h-screen pt-28 sm:pt-32 pb-16 px-4 sm:px-6 lg:px-8 overflow-x-hidden"
       style={{ backgroundColor: "var(--bg-base)" }}
     >
-      <div className="max-w-2xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
+      <div className="max-w-2xl w-full mx-auto">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-sage-700 dark:text-sage-300 hover:underline"
+            className="inline-flex items-center gap-2 text-sm font-medium text-sage-700 dark:text-sage-300 hover:underline shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Home
           </Link>
-          <span className="text-xs text-[var(--text-secondary)]">
+          <span className="text-xs text-[var(--text-secondary)] max-w-full truncate">
             Signed in as <strong>{user.email}</strong>
           </span>
         </div>
 
         {/* Header */}
-        <div className="mb-6">
+        <div className="mb-8">
           <h1
             className="text-3xl sm:text-4xl font-serif text-[var(--text-primary)]"
             style={{ fontFamily: "'Cormorant Garamond', serif" }}
           >
             Book Your Consultation
           </h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Dr. Pratima Agale (MD Homeopathy) • Quick 4-step booking
+          <p className="text-sm text-[var(--text-secondary)] mt-2">
+            Dr. Pratima Agale (MD Homeopathy) • 5-Step Online Booking
           </p>
         </div>
 
         {/* Progress Stepper */}
-        <div className="flex items-center justify-between mb-8 gap-2">
+        <div className="grid grid-cols-5 items-start mb-10 gap-2">
           {STEPS.map((label, idx) => {
             const num = idx + 1;
             const active = step === num;
             const done = step > num;
             return (
-              <div key={label} className="flex-1 flex flex-col items-center gap-1.5">
+              <div key={label} className="flex flex-col items-center gap-1.5 min-w-0">
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold border transition-colors ${
                     done
@@ -335,7 +334,7 @@ function BookAppointmentContent() {
                 >
                   {done ? <CheckCircle2 className="w-4 h-4" /> : num}
                 </div>
-                <span className="text-[11px] font-medium text-[var(--text-secondary)] hidden sm:block">
+                <span className="text-[11px] font-medium text-[var(--text-secondary)] text-center truncate w-full hidden sm:block">
                   {label}
                 </span>
               </div>
@@ -358,50 +357,24 @@ function BookAppointmentContent() {
             </div>
           )}
 
-          {/* STEP 1: APPOINTMENT TYPE */}
+          {/* STEP 1: ONLINE CONSULTATION */}
           {step === 1 && (
             <div className="space-y-5">
               <div>
                 <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-                  Select Consultation Type
+                  Online Consultation
                 </h2>
                 <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-                  Choose how you would like to consult with Dr. Pratima Agale.
+                  All consultations with Dr. Pratima Agale are conducted online.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setConsultationType("online")}
-                  className={`p-5 rounded-2xl border text-left transition-all cursor-pointer ${
-                    consultationType === "online"
-                      ? "border-sage-600 bg-sage-50/70 dark:bg-sage-950/30 ring-2 ring-sage-500/20"
-                      : "border-[var(--border-color)] bg-[var(--bg-base)] hover:border-sage-400"
-                  }`}
-                >
-                  <Video className="w-6 h-6 text-sage-600 mb-3" />
-                  <p className="font-semibold text-[var(--text-primary)]">Online Consultation</p>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1">
-                    Video / phone consultation from the comfort of your home.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setConsultationType("in-person")}
-                  className={`p-5 rounded-2xl border text-left transition-all cursor-pointer ${
-                    consultationType === "in-person"
-                      ? "border-sage-600 bg-sage-50/70 dark:bg-sage-950/30 ring-2 ring-sage-500/20"
-                      : "border-[var(--border-color)] bg-[var(--bg-base)] hover:border-sage-400"
-                  }`}
-                >
-                  <MapPin className="w-6 h-6 text-sage-600 mb-3" />
-                  <p className="font-semibold text-[var(--text-primary)]">In-Clinic Visit</p>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1">
-                    Visit Dr. Pratima Agale&apos;s clinic in Kalyan, Maharashtra.
-                  </p>
-                </button>
+              <div className="p-5 rounded-2xl border border-sage-600 bg-sage-50/70 dark:bg-sage-950/30 ring-2 ring-sage-500/20">
+                <Video className="w-6 h-6 text-sage-600 mb-3" />
+                <p className="font-semibold text-[var(--text-primary)]">Online Consultation</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">
+                  Consult with Dr. Pratima Agale remotely through an online consultation.
+                </p>
               </div>
 
               <div className="flex justify-end pt-2">
@@ -652,10 +625,10 @@ function BookAppointmentContent() {
                   <span className="text-[var(--text-secondary)]">Doctor</span>
                   <span className="font-medium text-[var(--text-primary)]">Dr. Pratima Agale</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-[var(--text-secondary)]">Consultation Type</span>
                   <span className="font-medium text-[var(--text-primary)]">
-                    {consultationType === "online" ? "Online Consultation" : "In-Clinic Visit"}
+                    Online Consultation
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -713,64 +686,81 @@ function BookAppointmentContent() {
           )}
 
           {/* STEP 5: CONFIRMATION */}
-          {step === 5 && confirmation && (
-            <div className="text-center space-y-5 py-2">
-              <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 dark:bg-emerald-950/50 flex items-center justify-center">
-                <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
-              </div>
+          {step === 5 && confirmation && (() => {
+            const isConfirmed = confirmation.status.toLowerCase() === "confirmed";
+            return (
+              <div className="text-center space-y-6 py-2 max-w-lg mx-auto">
+                <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 dark:bg-emerald-950/50 flex items-center justify-center">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-700 dark:text-emerald-400" />
+                </div>
 
-              <div>
-                <h2 className="text-2xl font-serif text-[var(--text-primary)]">
-                  Appointment {confirmation.status === "Confirmed" ? "Confirmed" : "Submitted"}
-                </h2>
-                <p className="text-sm text-[var(--text-secondary)] mt-1">
-                  {confirmation.status === "Confirmed"
-                    ? "Your appointment has been booked and confirmation notifications have been sent."
-                    : "Your appointment request has been submitted successfully. Our clinic will contact you regarding confirmation."}
-                </p>
-              </div>
+                <div>
+                  <h2 className="text-2xl sm:text-3xl font-serif text-[var(--text-primary)]">
+                    {isConfirmed ? "Appointment Confirmed" : "Appointment Request Submitted"}
+                  </h2>
+                  <p className="text-sm text-[var(--text-secondary)] mt-2 leading-relaxed">
+                    {isConfirmed
+                      ? "Your online consultation with Dr. Pratima Agale is confirmed."
+                      : "Your appointment request has been submitted. Our clinic will contact you after reviewing the request."}
+                  </p>
+                </div>
 
-              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-base)] p-4 text-left space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">Reference ID</span>
-                  <span className="font-mono font-semibold text-[var(--text-primary)]">
-                    {confirmation.id}
-                  </span>
+                <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-base)] p-4 sm:p-5 text-left space-y-3 text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-[var(--text-secondary)]">Reference ID</span>
+                    <span className="font-mono font-semibold text-[var(--text-primary)] break-all text-right">
+                      {confirmation.id}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-[var(--text-secondary)]">Status</span>
+                    <span
+                      className={`font-semibold ${
+                        isConfirmed
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-amber-700 dark:text-amber-400"
+                      }`}
+                    >
+                      {confirmation.status}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-[var(--text-secondary)]">Doctor</span>
+                    <span className="font-medium text-[var(--text-primary)] text-right">
+                      Dr. Pratima Agale
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-[var(--text-secondary)]">Consultation Type</span>
+                    <span className="font-medium text-[var(--text-primary)] text-right">
+                      Online Consultation
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-[var(--text-secondary)]">Date & Time</span>
+                    <span className="font-medium text-[var(--text-primary)] text-right">
+                      {confirmation.date} • {formatSlotLabel(confirmation.time)} (IST)
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">Status</span>
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                    {confirmation.status}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">Doctor</span>
-                  <span className="font-medium text-[var(--text-primary)]">Dr. Pratima Agale</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">Date & Time</span>
-                  <span className="font-medium text-[var(--text-primary)]">
-                    {confirmation.date} • {formatSlotLabel(confirmation.time)} (IST)
-                  </span>
-                </div>
-              </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <Link
-                  href="/check-appointment"
-                  className="px-5 py-2.5 rounded-full border border-[var(--border-color)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-base)]"
-                >
-                  Check Appointment Status
-                </Link>
-                <Link
-                  href="/"
-                  className="px-6 py-2.5 rounded-full bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium"
-                >
-                  Back to Home
-                </Link>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
+                  <Link
+                    href="/check-appointment"
+                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-full border border-[var(--border-color)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-base)] transition-colors"
+                  >
+                    Check Appointment Status
+                  </Link>
+                  <Link
+                    href="/"
+                    className="inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium transition-colors"
+                  >
+                    Back to Home
+                  </Link>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       </div>
     </div>
