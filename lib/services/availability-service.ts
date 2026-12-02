@@ -1,5 +1,10 @@
 import { getAdminDb } from "@/lib/firebase-admin";
 import { getDayOfWeekKolkata, isSlotInPast } from "@/lib/utils/timezone";
+import {
+  buildCacheKey,
+  cacheGetOrSet,
+  cacheInvalidatePrefix,
+} from "@/lib/cache";
 
 export interface SlotAvailability {
   time: string;
@@ -32,45 +37,61 @@ export interface BlockedDateEntry {
   reason: string;
 }
 
+export async function invalidateAvailabilitySettingsCache(): Promise<number> {
+  return cacheInvalidatePrefix("settings:availability");
+}
+
 export async function getDoctorAvailabilitySettings(
   doctorId?: string
 ): Promise<{ weeklyDays: number[]; slots: string[]; blockedDates?: BlockedDateEntry[] }> {
-  const db = getAdminDb();
+  const cacheKey = buildCacheKey(
+    "settings",
+    "availability",
+    doctorId && doctorId !== "default_doctor" ? doctorId : "default_doctor"
+  );
 
-  // Try doctor-specific availability first, then clinic settings
-  try {
-    if (doctorId && doctorId !== "default_doctor") {
-      const docSnap = await db.collection("doctorAvailability").doc(doctorId).get();
-      if (docSnap.exists) {
-        const data = docSnap.data();
-        if (data?.slots && Array.isArray(data.slots)) {
-          return {
-            weeklyDays: data.weeklyDays || DEFAULT_WEEKLY_DAYS,
-            slots: data.slots,
-            blockedDates: Array.isArray(data.blockedDates) ? data.blockedDates : [],
-          };
+  const { data } = await cacheGetOrSet(cacheKey, 300, async () => {
+    const db = getAdminDb();
+
+    // Try doctor-specific availability first, then clinic settings
+    try {
+      if (doctorId && doctorId !== "default_doctor") {
+        const docSnap = await db.collection("doctorAvailability").doc(doctorId).get();
+        if (docSnap.exists) {
+          const docData = docSnap.data();
+          if (docData?.slots && Array.isArray(docData.slots)) {
+            return {
+              weeklyDays: docData.weeklyDays || DEFAULT_WEEKLY_DAYS,
+              slots: docData.slots,
+              blockedDates: Array.isArray(docData.blockedDates) ? docData.blockedDates : [],
+            };
+          }
         }
       }
+
+      const clinicSnap = await db.collection("settings").doc("availability").get();
+      if (clinicSnap.exists) {
+        const clinicData = clinicSnap.data();
+        return {
+          weeklyDays: clinicData?.weeklyDays ?? DEFAULT_WEEKLY_DAYS,
+          slots: clinicData?.slots ?? DEFAULT_SLOTS,
+          blockedDates: Array.isArray(clinicData?.blockedDates)
+            ? clinicData.blockedDates
+            : [],
+        };
+      }
+    } catch (err) {
+      console.error("Failed to read availability settings from Firestore:", err);
     }
 
-    const clinicSnap = await db.collection("settings").doc("availability").get();
-    if (clinicSnap.exists) {
-      const data = clinicSnap.data();
-      return {
-        weeklyDays: data?.weeklyDays ?? DEFAULT_WEEKLY_DAYS,
-        slots: data?.slots ?? DEFAULT_SLOTS,
-        blockedDates: Array.isArray(data?.blockedDates) ? data.blockedDates : [],
-      };
-    }
-  } catch (err) {
-    console.error("Failed to read availability settings from Firestore:", err);
-  }
+    return {
+      weeklyDays: DEFAULT_WEEKLY_DAYS,
+      slots: DEFAULT_SLOTS,
+      blockedDates: [],
+    };
+  });
 
-  return {
-    weeklyDays: DEFAULT_WEEKLY_DAYS,
-    slots: DEFAULT_SLOTS,
-    blockedDates: [],
-  };
+  return data;
 }
 
 export async function calculateDateAvailability(

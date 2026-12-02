@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
-import { db } from "../firebase.ts";
+import { auth, db } from "../firebase.ts";
 
 export interface BlockedDate {
   date: string; // YYYY-MM-DD
@@ -47,6 +47,24 @@ export async function saveAvailabilitySettings(settings: AvailabilitySettings): 
     blockedDates: settings.blockedDates ?? [],
     updatedAt: new Date(),
   });
+
+  if (typeof window !== "undefined") {
+    try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (idToken) {
+        await fetch("/api/cache/invalidate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ scope: "availability" }),
+        });
+      }
+    } catch {
+      // Non-blocking: cache will naturally expire at TTL
+    }
+  }
 }
 
 // Fetch all booked slot times on a specific date (YYYY-MM-DD)

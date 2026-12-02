@@ -17,6 +17,7 @@ import {
   buildConfirmationEmail,
   buildCancellationEmail,
   buildDoctorNewBookingEmail,
+  buildDoctorNewChatEmail,
   buildWhatsAppTextMessage,
 } from "../lib/notifications/templates.ts";
 
@@ -163,4 +164,30 @@ test("Email & Notification Templates: Doctor new booking notification includes a
   });
   assert.ok(emailWithoutReason.html.includes("Not specified"));
   assert.ok(emailWithoutReason.html.includes("Confirmed"));
+});
+
+test("Email & Notification Templates: Doctor new chat notification includes required fields, Guest fallback, and escapes HTML", () => {
+  const email = buildDoctorNewChatEmail({
+    patientName: "Rohan <script>xss()</script> Mehta",
+    firstMessagePreview: "Hello Doctor, I have been experiencing recurring migraines.",
+    createdAtIso: "2026-12-02T15:30:00.000Z",
+    conversationStatus: "New Conversation",
+  });
+
+  assert.strictEqual(
+    email.subject,
+    "New Patient Chat Request – Dr. Pratima Agale"
+  );
+  assert.ok(email.html.includes("New Conversation"));
+  assert.ok(email.html.includes("Hello Doctor, I have been experiencing recurring migraines."));
+  assert.ok(email.html.includes("/doctor/chat"));
+  assert.ok(email.html.includes("IST"));
+  assert.ok(!email.html.includes("<script>xss()</script>"));
+
+  const guestEmail = buildDoctorNewChatEmail({
+    firstMessagePreview: "Hi, is online consultation available?",
+    createdAtIso: "2026-12-02T15:35:00.000Z",
+  });
+  assert.ok(guestEmail.html.includes("Guest"));
+  assert.ok(guestEmail.html.includes("Hi, is online consultation available?"));
 });

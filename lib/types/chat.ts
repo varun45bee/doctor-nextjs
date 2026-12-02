@@ -32,6 +32,10 @@ export interface Conversation {
   lastSenderRole?: "patient" | "doctor";
   unreadDoctorCount: number;
   unreadPatientCount: number;
+  firstMessageEmailSent?: boolean;
+  firstMessageEmailStatus?: "pending" | "processing" | "sent" | "failed";
+  firstMessageEmailSentAt?: string;
+  firstMessageEmailError?: string | null;
   createdAt: any;
   updatedAt: any;
 }

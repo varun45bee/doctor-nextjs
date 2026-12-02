@@ -12,7 +12,7 @@ import {
   increment,
   type Unsubscribe,
 } from "firebase/firestore";
-import { db } from "../firebase.ts";
+import { auth, db } from "../firebase.ts";
 import type { Conversation, ChatMessage, MessageAttachment } from "../types/chat.ts";
 
 /**
@@ -199,6 +199,25 @@ export async function sendChatMessage(params: {
   }
 
   await updateDoc(convRef, convUpdates);
+
+  // Notify doctor on the first patient message of a conversation (server enforces one-time send)
+  if (senderRole === "patient" && typeof window !== "undefined" && auth.currentUser) {
+    auth.currentUser
+      .getIdToken()
+      .then((idToken) =>
+        fetch("/api/chat/notify-doctor", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ conversationId }),
+        })
+      )
+      .catch(() => {
+        // Non-blocking: chat message is already saved in Firestore
+      });
+  }
 
   return newMsgDoc.id;
 }

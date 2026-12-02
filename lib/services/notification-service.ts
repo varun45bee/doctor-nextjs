@@ -5,6 +5,7 @@ import {
   buildCancellationEmail,
   buildRescheduledEmail,
   buildDoctorNewBookingEmail,
+  buildDoctorNewChatEmail,
   buildWhatsAppTextMessage,
   type DoctorNewBookingEmailParams,
   EmailTemplateParams,
@@ -75,6 +76,149 @@ export async function sendDoctorBookingNotification(
     .catch(() => {});
 
   return { sent: res.success, error: res.error };
+}
+
+export interface DoctorNewChatNotificationResult {
+  sent: boolean;
+  skipped?: boolean;
+  reason?: string;
+  error?: string;
+}
+
+const PROCESSING_LOCK_TIMEOUT_MS = 2 * 60 * 1000;
+
+/**
+ * Sends a one-time Brevo email to Dr. Pratima Agale on the first patient message
+ * of a conversation, guarded by an atomic Firestore transaction on `conversations/{id}`.
+ * Never marks `firstMessageEmailSent = true` if Brevo fails, allowing safe retries.
+ */
+export async function sendDoctorNewChatNotification(params: {
+  conversationId: string;
+  requesterUid?: string;
+}): Promise<DoctorNewChatNotificationResult> {
+  const doctorEmail = getDoctorNotificationEmail();
+  if (!doctorEmail) {
+    return { sent: false, skipped: true, reason: "Doctor email not configured" };
+  }
+
+  const db = getAdminDb();
+  const convRef = db.collection("conversations").doc(params.conversationId);
+
+  let claimed = false;
+  let patientName = "Guest";
+  let createdAtIso = new Date().toISOString();
+  let fallbackPreview = "New chat message";
+  let unauthorized = false;
+  let notFound = false;
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(convRef);
+    if (!snap.exists) {
+      notFound = true;
+      return;
+    }
+
+    const data = snap.data() || {};
+    if (
+      params.requesterUid &&
+      data.patientId &&
+      data.patientId !== params.requesterUid &&
+      params.conversationId !== `conv_${params.requesterUid}`
+    ) {
+      unauthorized = true;
+      return;
+    }
+
+    if (data.firstMessageEmailSent === true) {
+      return;
+    }
+
+    if (data.firstMessageEmailStatus === "processing" && data.firstMessageEmailAttemptedAt) {
+      const attemptedMs = Date.parse(String(data.firstMessageEmailAttemptedAt));
+      if (!Number.isNaN(attemptedMs) && Date.now() - attemptedMs < PROCESSING_LOCK_TIMEOUT_MS) {
+        return;
+      }
+    }
+
+    patientName = typeof data.patientName === "string" && data.patientName.trim()
+      ? data.patientName.trim()
+      : "Guest";
+    fallbackPreview = typeof data.lastMessage === "string" && data.lastMessage.trim()
+      ? data.lastMessage.trim()
+      : "New chat message";
+    if (data.createdAt?.toDate) {
+      createdAtIso = data.createdAt.toDate().toISOString();
+    } else if (typeof data.createdAt === "string") {
+      createdAtIso = data.createdAt;
+    }
+
+    tx.update(convRef, {
+      firstMessageEmailStatus: "processing",
+      firstMessageEmailAttemptedAt: new Date().toISOString(),
+    });
+    claimed = true;
+  });
+
+  if (notFound) {
+    return { sent: false, skipped: true, reason: "Conversation not found" };
+  }
+  if (unauthorized) {
+    throw new Error("FORBIDDEN: User does not own this conversation.");
+  }
+  if (!claimed) {
+    return { sent: false, skipped: true, reason: "Already sent or processing" };
+  }
+
+  // Read the first patient message from Firestore (authoritative server-side preview)
+  let firstMessagePreview = fallbackPreview;
+  try {
+    const firstMsgSnap = await convRef
+      .collection("messages")
+      .where("senderRole", "==", "patient")
+      .orderBy("createdAt", "asc")
+      .limit(1)
+      .get();
+    if (!firstMsgSnap.empty) {
+      const msgData = firstMsgSnap.docs[0].data();
+      if (typeof msgData?.text === "string" && msgData.text.trim()) {
+        firstMessagePreview = msgData.text.trim();
+      }
+    }
+  } catch {
+    // Fallback to conversation lastMessage if composite index is not yet built
+  }
+
+  const tpl = buildDoctorNewChatEmail({
+    patientName,
+    firstMessagePreview,
+    createdAtIso,
+    conversationStatus: "New Conversation",
+    baseUrl: getAppBaseUrl(),
+  });
+
+  const res = await sendEmailWithBrevo(doctorEmail, tpl.subject, tpl.html);
+
+  if (res.success) {
+    await convRef
+      .update({
+        firstMessageEmailSent: true,
+        firstMessageEmailStatus: "sent",
+        firstMessageEmailSentAt: new Date().toISOString(),
+        firstMessageEmailError: null,
+      })
+      .catch(() => {});
+    return { sent: true };
+  }
+
+  await convRef
+    .update({
+      firstMessageEmailSent: false,
+      firstMessageEmailStatus: "failed",
+      firstMessageEmailError: res.error || "Brevo send failed",
+    })
+    .catch(() => {});
+
+  return { sent: false, error: res.error };
 }
 
 export async function sendEmailWithBrevo(

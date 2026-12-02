@@ -12,10 +12,28 @@ import {
   serverTimestamp,
   type Timestamp,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import type { Blog } from "@/lib/types/blog";
 
 const BLOGS_COLLECTION = "blogs";
+
+async function invalidateBlogCacheInBackground(slug?: string): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    const idToken = await auth.currentUser?.getIdToken();
+    if (!idToken) return;
+    await fetch("/api/cache/invalidate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ scope: "blogs", slug }),
+    });
+  } catch {
+    // Non-blocking: cache will naturally expire at TTL
+  }
+}
 
 export async function createBlog(blog: Omit<Blog, "id" | "createdAt" | "updatedAt">): Promise<string> {
   const docRef = await addDoc(collection(db, BLOGS_COLLECTION), {
@@ -23,6 +41,7 @@ export async function createBlog(blog: Omit<Blog, "id" | "createdAt" | "updatedA
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  await invalidateBlogCacheInBackground(blog.slug);
   return docRef.id;
 }
 
@@ -32,10 +51,12 @@ export async function updateBlog(id: string, blog: Partial<Blog>): Promise<void>
     ...blog,
     updatedAt: serverTimestamp(),
   });
+  await invalidateBlogCacheInBackground(blog.slug);
 }
 
 export async function deleteBlog(id: string): Promise<void> {
   await deleteDoc(doc(db, BLOGS_COLLECTION, id));
+  await invalidateBlogCacheInBackground();
 }
 
 export async function getBlogById(id: string): Promise<Blog | null> {
