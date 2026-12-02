@@ -7,6 +7,7 @@ import {
   addDoc,
   query,
   orderBy,
+  limitToLast,
   onSnapshot,
   serverTimestamp,
   increment,
@@ -90,26 +91,46 @@ export function subscribeToConversation(
 
 /**
  * Subscribes in real-time to the messages inside a conversation.
+ * Supports pagination via limitCount and deduplicates/orders messages chronologically.
  */
 export function subscribeToMessages(
   conversationId: string,
-  onUpdate: (messages: ChatMessage[]) => void
+  onUpdate: (messages: ChatMessage[]) => void,
+  options?: {
+    limitCount?: number;
+    onError?: (error: Error) => void;
+  }
 ): Unsubscribe {
   const messagesCol = collection(db, "conversations", conversationId, "messages");
-  const q = query(messagesCol, orderBy("createdAt", "asc"));
+  const pageLimit = options?.limitCount ?? 50;
+  const q = query(messagesCol, orderBy("createdAt", "asc"), limitToLast(pageLimit));
 
   return onSnapshot(
     q,
     (snap) => {
-      const msgs = snap.docs.map((docSnap) => ({
-        id: docSnap.id,
-        conversationId,
-        ...docSnap.data(),
-      })) as ChatMessage[];
+      const seen = new Set<string>();
+      const msgs: ChatMessage[] = [];
+      snap.docs.forEach((docSnap) => {
+        if (seen.has(docSnap.id)) return;
+        seen.add(docSnap.id);
+        msgs.push({
+          id: docSnap.id,
+          conversationId,
+          ...docSnap.data(),
+        } as ChatMessage);
+      });
+
+      msgs.sort((a, b) => {
+        const msA = a.createdAt?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
+        const msB = b.createdAt?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
+        return msA - msB;
+      });
+
       onUpdate(msgs);
     },
     (error) => {
       console.error("Error subscribing to messages:", error);
+      options?.onError?.(error);
     }
   );
 }
@@ -118,12 +139,14 @@ export function subscribeToMessages(
  * Subscribes to all patient conversations for the doctor view.
  */
 export function subscribeToDoctorConversations(
-  onUpdate: (conversations: Conversation[]) => void
+  onUpdate: (conversations: Conversation[]) => void,
+  onError?: (error: Error) => void
 ): Unsubscribe {
   const convsCol = collection(db, "conversations");
   const q = query(convsCol, orderBy("updatedAt", "desc"));
+  let fallbackUnsub: Unsubscribe | null = null;
 
-  return onSnapshot(
+  const primaryUnsub = onSnapshot(
     q,
     (snap) => {
       const list = snap.docs.map((docSnap) => ({
@@ -134,21 +157,34 @@ export function subscribeToDoctorConversations(
     },
     (error) => {
       console.error("Error subscribing to doctor conversations:", error);
+      onError?.(error);
       // Fallback if index not ready
-      onSnapshot(convsCol, (fallbackSnap) => {
-        const list = fallbackSnap.docs.map((docSnap) => ({
-          id: docSnap.id,
-          ...docSnap.data(),
-        })) as Conversation[];
-        list.sort((a, b) => {
-          const timeA = a.updatedAt?.toMillis?.() || 0;
-          const timeB = b.updatedAt?.toMillis?.() || 0;
-          return timeB - timeA;
-        });
-        onUpdate(list);
-      });
+      fallbackUnsub = onSnapshot(
+        convsCol,
+        (fallbackSnap) => {
+          const list = fallbackSnap.docs.map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          })) as Conversation[];
+          list.sort((a, b) => {
+            const timeA = a.updatedAt?.toMillis?.() || 0;
+            const timeB = b.updatedAt?.toMillis?.() || 0;
+            return timeB - timeA;
+          });
+          onUpdate(list);
+        },
+        (fallbackErr) => {
+          console.error("Fallback doctor conversations subscription failed:", fallbackErr);
+          onError?.(fallbackErr);
+        }
+      );
     }
   );
+
+  return () => {
+    primaryUnsub();
+    if (fallbackUnsub) fallbackUnsub();
+  };
 }
 
 /**
