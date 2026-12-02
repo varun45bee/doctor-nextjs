@@ -51,7 +51,7 @@ export default function PatientChatPage() {
           fullName: userProfile?.fullName || user!.displayName || "Patient",
           email: user!.email || "",
           phone: userProfile?.phone || "",
-          photoURL: userProfile?.photoURL || user!.photoURL || "",
+          photoURL: "",
         });
 
         // Mark read for patient
@@ -118,7 +118,7 @@ export default function PatientChatPage() {
         senderId: user.uid,
         senderRole: "patient",
         senderName: userProfile?.fullName || user.displayName || "Patient",
-        senderPhotoURL: userProfile?.photoURL || user.photoURL || undefined,
+        senderPhotoURL: undefined,
         text: textToSend,
         attachments: attachmentsToSend,
       });

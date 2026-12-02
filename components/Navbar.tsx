@@ -50,7 +50,7 @@ export default function Navbar() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
 
-  const profilePhoto = userProfile?.photoURL || user?.photoURL || null;
+  const profilePhoto = "/images/default-avatar.png";
   const profileName =
     userProfile?.fullName || user?.displayName || "Patient";
   const initials = getInitials(profileName);

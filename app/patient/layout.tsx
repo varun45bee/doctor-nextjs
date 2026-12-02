@@ -135,7 +135,6 @@ export default function PatientLayout({ children }: { children: React.ReactNode 
               {/* Profile Avatar / Name */}
               <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-[var(--border-color)]">
                 <PatientAvatar
-                  src={userProfile?.photoURL || user?.photoURL}
                   name={userProfile?.fullName || user?.displayName}
                   size="sm"
                 />
