@@ -551,7 +551,7 @@ export default function DoctorChat() {
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileUpload}
-                accept="image/jpeg,image/png,image/webp,application/pdf"
+                accept="application/pdf"
                 className="hidden"
               />
               <button
@@ -559,7 +559,7 @@ export default function DoctorChat() {
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading || sending}
                 className="p-2.5 rounded-full text-[var(--text-secondary)] hover:text-sage-600 hover:bg-[var(--bg-subtle)] transition-colors shrink-0 cursor-pointer"
-                title="Send prescription or document"
+                title="Send PDF prescription or document"
               >
                 {uploading ? (
                   <Loader2 className="w-5 h-5 animate-spin text-sage-600" />

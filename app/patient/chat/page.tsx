@@ -197,7 +197,7 @@ export default function PatientChatPage() {
                 Consult Directly with Dr. Pratima Agale
               </h3>
               <p className="text-xs max-w-sm mt-1 mb-4">
-                You can describe your symptoms, ask follow-up questions regarding your remedy dosage, or attach medical photos and reports.
+                You can describe your symptoms or ask follow-up questions regarding your remedy dosage.
               </p>
               <div className="text-[11px] px-3.5 py-1.5 rounded-full bg-sage-100 dark:bg-sage-900 text-sage-800 dark:text-sage-200">
                 Dr. Pratima Agale typically responds during clinic hours (10:00 AM – 7:00 PM IST).
@@ -351,7 +351,7 @@ export default function PatientChatPage() {
             type="file"
             ref={fileInputRef}
             onChange={handleFileUpload}
-            accept="image/jpeg,image/png,image/webp,application/pdf"
+            accept="application/pdf"
             className="hidden"
           />
           <button
@@ -359,7 +359,7 @@ export default function PatientChatPage() {
             onClick={() => fileInputRef.current?.click()}
             disabled={uploadingAttachment || sending}
             className="p-2.5 rounded-full text-[var(--text-secondary)] hover:text-sage-600 hover:bg-[var(--bg-subtle)] transition-colors disabled:opacity-50"
-            title="Attach image or report"
+            title="Attach PDF report"
           >
             {uploadingAttachment ? (
               <Loader2 className="w-5 h-5 animate-spin text-sage-600" />

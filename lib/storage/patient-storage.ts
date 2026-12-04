@@ -77,8 +77,8 @@ export async function uploadChatAttachment(
   file: File
 ): Promise<{ url: string; name: string; size: number; type: string }> {
   if (!conversationId) throw new Error("Conversation ID is required");
-  if (!ALLOWED_DOCUMENT_TYPES.includes(file.type)) {
-    throw new Error("Invalid attachment type. Please send an image or PDF.");
+  if (file.type !== "application/pdf") {
+    throw new Error("Photo and video sharing is disabled in chat. Only PDF documents are allowed.");
   }
   const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
   if (file.size > MAX_SIZE) {
