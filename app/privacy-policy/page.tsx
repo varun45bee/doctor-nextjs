@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function PrivacyPolicyPage() {
   return (
     <main
-      className="min-h-screen py-16 px-4 sm:px-6 lg:px-8"
+      className="min-h-screen pt-28 pb-16 px-4 sm:px-6 lg:px-8"
       style={{ backgroundColor: "var(--bg-base)" }}
     >
       <div className="max-w-4xl mx-auto">
@@ -101,8 +101,8 @@ export default function PrivacyPolicyPage() {
                   critical consultation confirmations, and provide authenticated patient portal access.
                 </li>
                 <li>
-                  <strong>Profile Picture / Avatar URL:</strong> If provided in your public Google profile, to
-                  display your user avatar in the patient dashboard header.
+                  <strong>Profile Picture / Avatar URL:</strong> Not stored or displayed. All patient
+                  accounts use a consistent default neutral avatar.
                 </li>
                 <li>
                   <strong>Google User Identifier (UID):</strong> An immutable unique identifier used to associate

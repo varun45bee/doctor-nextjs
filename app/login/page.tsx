@@ -239,6 +239,12 @@ function LoginContent() {
                 <span>Continue with Google</span>
               </button>
 
+              <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)] text-center">
+                By continuing with Google, you allow us to use your basic Google account information,
+                such as your name and email address, to authenticate your account and manage your
+                consultations. Google Calendar and Meet access are not requested by basic sign-in.
+              </p>
+
               <div className="flex items-center gap-3 my-5">
                 <div className="flex-1 h-px bg-[var(--border-color)]" />
                 <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
@@ -362,6 +368,15 @@ function LoginContent() {
                 Back to Sign In
               </button>
             )}
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-[var(--border-color)] flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-[var(--text-muted)]">
+            <Link href="/privacy-policy" className="hover:text-sage-700 dark:hover:text-sage-300 underline">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-sage-700 dark:hover:text-sage-300 underline">
+              Terms &amp; Conditions
+            </Link>
           </div>
         </div>
       </div>

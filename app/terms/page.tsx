@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pt-24">
       <Breadcrumbs />
       <div className="max-w-4xl mx-auto px-4 py-12">
         <h1 className="text-4xl font-bold text-sage-900 mb-8">Terms & Conditions</h1>
@@ -39,24 +39,23 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-sage-800 mb-4">3. Appointments & Consultations</h2>
+            <h2 className="text-2xl font-semibold text-sage-800 mb-4">3. Appointments &amp; Online Consultations</h2>
             <ul className="list-disc pl-6 text-sage-700 space-y-2">
-              <li>Appointments can be booked online through our website or via phone at +91 93598 75511</li>
-              <li>Patients are requested to arrive 10 minutes before their scheduled appointment time</li>
-              <li>For online consultations, patients must ensure stable internet connection and proper lighting</li>
-              <li>Cancellations or rescheduling should be done at least 24 hours prior to the appointment</li>
-              <li>Failure to cancel within 24 hours may result in cancellation charges</li>
+              <li>Consultations are conducted online and can be booked through our website or via phone at +91 93598 75511</li>
+              <li>For online consultations, patients must ensure a stable internet connection and join at the scheduled IST slot</li>
+              <li>Cancellations or rescheduling requests should be submitted at least 24 hours prior to the appointment</li>
+              <li>Appointment requests remain subject to clinic review and slot availability</li>
             </ul>
           </section>
 
           <section className="mb-8">
             <h2 className="text-2xl font-semibold text-sage-800 mb-4">4. Payment Terms</h2>
             <ul className="list-disc pl-6 text-sage-700 space-y-2">
-              <li>Consultation fees must be paid before or at the time of appointment</li>
-              <li>We accept cash, UPI, card payments, and online bank transfers</li>
+              <li>Applicable consultation fees are communicated prior to or at the time of consultation confirmation</li>
+              <li>Supported digital payment methods (such as UPI, card payments, or online bank transfers) are shared by the clinic</li>
               <li>Medicine costs are separate from consultation fees</li>
               <li>All prices are in Indian Rupees (INR) and inclusive of applicable taxes</li>
-              <li>Refunds are subject to our Refund Policy</li>
+              <li>Refunds are governed by our Refund Policy</li>
             </ul>
           </section>
 
@@ -93,14 +92,21 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-sage-800 mb-4">9. Changes to Terms</h2>
+            <h2 className="text-2xl font-semibold text-sage-800 mb-4">9. Service Suspension and Termination</h2>
+            <p className="text-sage-700 mb-4">
+              We reserve the right to suspend or terminate access to your account or our online services if you violate these terms, provide fraudulent booking information, misuse clinic communication channels, or engage in abusive behavior toward clinic staff. You may stop using our services and request account deletion at any time in accordance with our Privacy Policy.
+            </p>
+          </section>
+
+          <section className="mb-8">
+            <h2 className="text-2xl font-semibold text-sage-800 mb-4">10. Changes to Terms</h2>
             <p className="text-sage-700">
               We reserve the right to modify these terms and conditions at any time. Changes will be posted on this page with an updated revision date. Your continued use of our services constitutes acceptance of any changes.
             </p>
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-sage-800 mb-4">10. Contact Information</h2>
+            <h2 className="text-2xl font-semibold text-sage-800 mb-4">11. Contact Information</h2>
             <p className="text-sage-700 mb-2">
               For any questions regarding these terms and conditions, please contact us:
             </p>

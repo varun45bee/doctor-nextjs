@@ -408,6 +408,28 @@ export default function LoginModal({
                 <span>Continue with Google</span>
               </button>
 
+              <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400 text-center px-1">
+                By continuing with Google, you allow us to use your basic Google account information,
+                such as your name and email address, to authenticate your account and manage your
+                consultations. Google Calendar and Meet access are not requested by basic sign-in.{" "}
+                <Link
+                  href="/privacy-policy"
+                  onClick={onClose}
+                  className="text-[#0d4a36] dark:text-emerald-400 font-medium underline"
+                >
+                  Privacy Policy
+                </Link>{" "}
+                &amp;{" "}
+                <Link
+                  href="/terms"
+                  onClick={onClose}
+                  className="text-[#0d4a36] dark:text-emerald-400 font-medium underline"
+                >
+                  Terms
+                </Link>
+                .
+              </p>
+
               {/* OR Divider */}
               <div className="flex items-center gap-3">
                 <div className="flex-1 h-px bg-zinc-200 dark:bg-zinc-800" />
